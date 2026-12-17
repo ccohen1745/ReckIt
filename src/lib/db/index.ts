@@ -3,8 +3,8 @@ import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import * as schema from "./schema";
 
 // DB driver factory:
-//   DATABASE_URL / POSTGRES_URL set -> Postgres via postgres.js (Supabase on Vercel;
-//                                      use the transaction-pooler URL, port 6543)
+//   DATABASE_URL / POSTGRES_URL set -> Postgres via postgres.js (Railway Postgres;
+//                                      or any Postgres URL)
 //   otherwise                       -> embedded PGlite under .data/ (local dev, zero setup)
 //
 // A global singleton keeps one instance across Next.js hot reloads.
@@ -63,10 +63,11 @@ async function createDb(): Promise<Db> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
     const { default: postgres } = await import("postgres");
-    // prepare:false — required behind Supabase's transaction pooler (6543).
+    // prepare:false keeps it working behind a transaction pooler too.
     // max>1 so one slow query can't wedge the instance; hard timeouts so a
     // pathological query fails fast instead of hanging. The schema lives in
-    // supabase/migrations and is applied there, never at request time.
+    // db/migrations and is applied by `npm run migrate` before each deploy,
+    // never at request time.
     return drizzlePostgres(
       wrapWithReadRetry(
         postgres(url, {
@@ -88,7 +89,7 @@ async function createDb(): Promise<Db> {
   const path = await import("path");
   fs.mkdirSync(".data", { recursive: true });
   const pg = new PGlite(".data/pglite");
-  const dir = path.join(process.cwd(), "supabase", "migrations");
+  const dir = path.join(process.cwd(), "db", "migrations");
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
     await pg.exec(fs.readFileSync(path.join(dir, f), "utf8"));
   }

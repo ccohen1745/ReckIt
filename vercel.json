@@ -1,5 +1,0 @@
-{
-  "crons": [
-    { "path": "/api/plaid/sync", "schedule": "30 11 * * *" }
-  ]
-}

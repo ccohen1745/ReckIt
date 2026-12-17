@@ -17,7 +17,8 @@ every morning and gives you, per entity:
 - **Entity switcher**: in the sidebar. Entities are discovered from each GL
   load and named on Settings.
 
-Stack: Next.js 16 (App Router) on Vercel, Supabase (Postgres + Auth), Drizzle.
+Stack: Next.js 16 (App Router) and Postgres on Railway, Supabase Auth for sign-in,
+Drizzle.
 
 ## How the morning works
 
@@ -30,52 +31,50 @@ ReckIt reads no mailbox. The GL is **pushed** to `POST /api/ingest-gl`:
 | Time (UTC) | Who | Does |
 |---|---|---|
 | ~12:30 | Scheduled Claude task | Finds the newest MRI AUTOMATED EXPORT email through a connector (Composio Outlook), downloads the attachment (the connector returns a short-lived link), and posts `{"url": …}` to `/api/ingest-gl` with `Authorization: Bearer $INGEST_TOKEN`. ReckIt downloads and loads it. |
-| 11:30 | Vercel cron `/api/plaid/sync` | Pulls new bank transactions and stores balances (`CRON_SECRET`). |
+| 11:30 | The app itself (`PLAID_SYNC_UTC`) | Pulls new bank transactions and stores balances. Railway keeps the server running, so a small in-process scheduler (`src/instrumentation.ts`) does this; no cron service needed. |
 
 `/api/ingest-gl` accepts:
 
 - JSON `{"url", "name"?, "received"?}`: ReckIt downloads the file. The host must
   match `GL_FETCH_HOSTS` and use https.
-- JSON `{"storagePath"}`: a browser upload already in Supabase Storage
-  (signed-in users only).
-- multipart field `file`, or the raw bytes: only for files under Vercel's
-  ~4.5 MB body limit.
+- multipart field `file` (the **Upload GL file** button on GL Search and
+  Settings), or the raw bytes.
+- JSON `{"storagePath"}`: only on serverless hosts with a request-body cap
+  (Vercel's ~4.5 MB). Set `SUPABASE_SECRET_KEY` and browser uploads go
+  through a private Supabase Storage bucket instead. Not needed on Railway.
 
-By hand: **Upload GL file** on GL Search or Settings. The file goes to a private
-Supabase Storage bucket (`gl-uploads`, created on first use) and is deleted
-after loading. `/api/version?check=gl` shows the last load.
-
-Loading the full export takes about 12 s to parse and ~1.3 GB of memory. If a
-load fails with an out-of-memory error, raise the Vercel function memory
-(Project settings > Functions).
+`/api/version?check=gl` shows the last load. A full load of the export takes
+~20 s against Postgres and peaks around 1.3 GB of memory; the ledger table is
+~210 MB.
 
 ## Setup
 
-### 1. Supabase
-The schema is in `supabase/migrations/`. Apply it with the Supabase CLI or the
-SQL editor. Every table has RLS on with no policies. The app reads and writes
-over the direct Postgres connection, and the public API exposes nothing.
+### 1. Railway (app + database)
+Create a project with a **Postgres** database and a service from this repo.
+`railway.json` sets the build, the start command, the health check, and the
+pre-deploy `npm run migrate`, which applies `db/migrations/*.sql` once each.
 
-Auth → URL Configuration: set **Site URL** to the Vercel domain and add
-`https://<domain>/auth/callback` to **Redirect URLs**.
+On the service set `DATABASE_URL=${{Postgres.DATABASE_URL}}` (private
+network), plus the variables in `.env.example`. Generate a public domain.
 
-Add yourself to the allowlist (Settings → Users & access manages it after that):
+### 2. Supabase (sign-in only)
+Supabase holds no app data: only Auth. Set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. In Auth > URL Configuration, set
+**Site URL** to the Railway domain and add `https://<domain>/auth/callback` to
+**Redirect URLs**.
 
-```sql
-insert into app_users (email, role) values ('you@company.com', 'admin');
-```
+The allowlist (`app_users`) lives in the Railway database. Set
+`AUTH_ADMIN_EMAIL` to your email for the first sign-in, then add people on
+Settings > Users & access.
 
-### 2. GL intake
-Set `INGEST_TOKEN` (`openssl rand -hex 32`) and `SUPABASE_SECRET_KEY` on Vercel.
-Then create the morning scheduled task in Claude (see above) and give it the
-token as a credential for the ReckIt host.
+### 3. GL intake
+Set `INGEST_TOKEN` (`openssl rand -hex 32`). Then create the morning scheduled
+task in Claude (see above) and give it the token as a credential for the
+ReckIt host.
 
-### 3. Plaid
+### 4. Plaid
 Set `PLAID_CLIENT_ID`, `PLAID_SECRET` and `PLAID_ENV`. Connect banks from
 Cash & Banks. Then, for each account, pick its entity and GL cash account.
-
-### 4. Vercel
-Import the repo and add the variables from `.env.example`. Deploy.
 
 ## Local dev
 

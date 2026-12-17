@@ -27,7 +27,7 @@ export default async function CashPage({
           <section className="max-w-2xl rounded-[10px] border border-[#f0dca0] bg-[var(--warn-bg)] p-5 text-sm text-[var(--warn)]">
             <h2 className="font-semibold">Connect Plaid to turn this on</h2>
             <p className="mt-2">
-              Add these environment variables in Vercel (Settings → Environment Variables), then
+              Add these variables to the ReckIt service on Railway (Variables), then
               redeploy:
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5 font-mono text-xs">

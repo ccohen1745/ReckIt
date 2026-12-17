@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
-  const sha = process.env.VERCEL_GIT_COMMIT_SHA ?? null;
+  const sha = process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? null;
   const base = {
     app: "reckit",
     sha: sha ? sha.slice(0, 7) : "unknown",
-    message: process.env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0] ?? null,
-    env: process.env.VERCEL_ENV ?? "local",
-    region: process.env.VERCEL_REGION ?? "local",
+    message: (process.env.RAILWAY_GIT_COMMIT_MESSAGE ?? process.env.VERCEL_GIT_COMMIT_MESSAGE)?.split("\n")[0] ?? null,
+    env: process.env.RAILWAY_ENVIRONMENT_NAME ?? process.env.VERCEL_ENV ?? "local",
+    region: process.env.RAILWAY_REPLICA_REGION ?? process.env.VERCEL_REGION ?? "local",
   };
   const check = req.nextUrl.searchParams.get("check");
   if (!check) return NextResponse.json(base);
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
         : null;
       out.ingestToken = process.env.INGEST_TOKEN ? "set" : "NOT SET (the morning task cannot load the GL)";
       out.fetchHosts = process.env.GL_FETCH_HOSTS ?? "(default: r2.cloudflarestorage.com)";
-      out.browserUpload = storageEnabled() ? "Supabase Storage" : "direct (needs SUPABASE_SECRET_KEY on Vercel)";
+      out.browserUpload = storageEnabled() ? "Supabase Storage" : "direct to the app";
     } catch (e) {
       out.error = errorChain(e);
     }

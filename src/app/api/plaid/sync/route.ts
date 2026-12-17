@@ -5,7 +5,7 @@ import { plaidEnabled, syncTransactions } from "@/lib/plaid";
 export const maxDuration = 300;
 
 // GET/POST /api/plaid/sync — pull new bank transactions and refresh stored
-// balances. Called by the morning cron (vercel.json) and the Sync button.
+// balances. Run daily by the in-app scheduler (src/instrumentation.ts) and the Sync button.
 // Plaid prepares history asynchronously after linking, so the scheduled sync
 // is what fills a newly connected bank in.
 async function handle(req: NextRequest) {
