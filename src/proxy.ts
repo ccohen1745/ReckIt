@@ -46,8 +46,12 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Public: the sign-in flow, the two cron endpoints (they check CRON_SECRET
-  // themselves) and the version probe.
+  // themselves), the version probe, and the Claude connector's machine
+  // endpoints — /api/mcp (+ its OAuth register/token) and the /.well-known
+  // discovery documents — which authenticate with their own bearer tokens.
+  // /oauth/authorize and /oauth/decision stay behind sign-in: they need the
+  // Supabase session.
   matcher: [
-    "/((?!login|auth/|api/ingest-gl|api/admin/bootstrap|api/plaid/sync|api/version|_next/static|_next/image|favicon.ico|icon.svg).*)",
+    "/((?!login|auth/|api/ingest-gl|api/admin/bootstrap|api/plaid/sync|api/version|api/mcp|\\.well-known/|_next/static|_next/image|favicon.ico|icon.svg).*)",
   ],
 };

@@ -181,13 +181,68 @@ export const appUsers = pgTable("app_users", {
 // ---------- Claude connector (MCP) ----------
 //
 // The app is its own OAuth authorization server for exactly one resource: the
-// MCP endpoint at /api/mcp. Entra still proves who someone is (the consent
-// screen sits behind the normal sign-in); these tables record which MCP
-// client they let act for them. Tokens and codes are stored as SHA-256
-// hashes only — a database read never yields a usable credential.
+// MCP endpoint at /api/mcp. Supabase Auth still proves who someone is (the
+// consent screen at /oauth/authorize needs a normal sign-in); these tables
+// record which MCP client they let act for them. Tokens and codes are stored
+// as SHA-256 hashes only — a database read never yields a usable credential.
 
 /** A registered MCP client (dynamic client registration, RFC 7591). Public
  *  clients only: no secret, PKCE is the proof. */
+export const mcpClients = pgTable("mcp_clients", {
+  id: serial("id").primaryKey(),
+  clientId: text("client_id").notNull().unique(),
+  name: text("name").notNull().default(""),
+  redirectUris: text("redirect_uris").notNull().default("[]"), // JSON string[]
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** One-time authorization codes (5-minute life, single use). */
+export const mcpAuthCodes = pgTable("mcp_auth_codes", {
+  id: serial("id").primaryKey(),
+  codeHash: text("code_hash").notNull().unique(),
+  clientId: text("client_id").notNull(),
+  email: text("email").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** One row per CONNECTION (a user's grant to a client). Refreshing rotates
+ *  both hashes in place, so revoking the row ends the connection. */
+export const mcpTokens = pgTable(
+  "mcp_tokens",
+  {
+    id: serial("id").primaryKey(),
+    clientId: text("client_id").notNull(),
+    email: text("email").notNull(),
+    accessHash: text("access_hash").notNull().unique(),
+    refreshHash: text("refresh_hash").notNull().unique(),
+    accessExpiresAt: timestamp("access_expires_at").notNull(),
+    refreshExpiresAt: timestamp("refresh_expires_at").notNull(),
+    revoked: boolean("revoked").notNull().default(false),
+    lastUsedAt: timestamp("last_used_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("mcp_tokens_email").on(t.email)],
+);
+
+/** Every WRITE a connector makes: who, through which client, which tool,
+ *  with what arguments, and how it ended. Reads are not logged. */
+export const mcpAudit = pgTable(
+  "mcp_audit",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at").notNull().defaultNow(),
+    email: text("email").notNull(),
+    clientId: text("client_id").notNull().default(""),
+    tool: text("tool").notNull(),
+    args: text("args").notNull().default("{}"), // JSON, truncated
+    ok: boolean("ok").notNull(),
+    message: text("message").notNull().default(""),
+  },
+  (t) => [index("mcp_audit_at").on(t.at)],
+);
 
 // Entities (MRI ENTITYIDs) the ledger carries. Rows are added automatically
 // on every GL ingest; the display name is editable on Settings.

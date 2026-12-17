@@ -10,6 +10,7 @@ import { accountsEnabled } from "@/lib/supabase/admin";
 import { UploadGlButton } from "../gl-controls";
 import { Card, Page, PageBody, PageHeader } from "../ui/shell";
 import { EntityNames, UserAccess } from "./client";
+import { ClaudeConnectorCard } from "./claude-connector";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,8 @@ export default async function SettingsPage() {
             />
           </div>
         </Card>
+
+        <ClaudeConnectorCard email={email} admin={config.authEnabled ? await isAdmin(email ?? "") : true} />
       </PageBody>
     </Page>
   );
