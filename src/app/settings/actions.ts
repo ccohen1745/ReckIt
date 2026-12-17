@@ -16,6 +16,17 @@ async function adminOnly(): Promise<string> {
   return email;
 }
 
+/** AUTH_ADMIN_EMAIL is the way back in if everything else goes wrong, so only
+ *  that person can reset it, and nobody can remove it here. */
+function protectOwner(email: string, by: string, what: "reset" | "remove") {
+  const owner = process.env.AUTH_ADMIN_EMAIL?.trim().toLowerCase();
+  const e = email.trim().toLowerCase();
+  if (!owner || e !== owner) return;
+  if (what === "remove" || by.toLowerCase() !== owner) {
+    throw new Error(`${email} is the owner account; it can't be ${what === "remove" ? "removed" : "reset"} from here.`);
+  }
+}
+
 async function run(
   fn: (by: string) => Promise<Omit<Result, "ok">>,
 ): Promise<Result> {
@@ -59,7 +70,8 @@ export async function actionAddUser(
 }
 
 export async function actionResetPassword(email: string): Promise<Result> {
-  return run(async () => {
+  return run(async (by) => {
+    protectOwner(email, by, "reset");
     const password = await setTempPassword(email);
     return {
       message: `New temporary password for ${email}; they must change it when they next sign in:`,
@@ -70,6 +82,8 @@ export async function actionResetPassword(email: string): Promise<Result> {
 
 export async function actionRemoveUser(email: string): Promise<Result> {
   return run(async (by) => {
+    protectOwner(email, by, "remove");
+    if (email.trim().toLowerCase() === by.toLowerCase()) throw new Error("You can't remove yourself.");
     await removeUser(email, by);
     if (config.authEnabled) await deleteAccount(email).catch(() => {});
     return { message: `${email} removed.` };

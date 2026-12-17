@@ -1,3 +1,4 @@
+import { requireUser } from "@/auth";
 import { Fragment } from "react";
 import Link from "next/link";
 import { accountEntries, openingCoverage, trialBalance } from "@/lib/statements";
@@ -21,6 +22,7 @@ export default async function TrialBalancePage({
 }: {
   searchParams: Promise<{ p?: string; e?: string; acct?: string }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const { pid } = resolvePeriod(sp);
   const { entity, entities } = await resolveEntity(sp.e);

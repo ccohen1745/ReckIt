@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { BRAND } from "@/lib/brand";
 import { supabaseServer } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-path";
 
 export const metadata = { title: `Sign in · ${BRAND.name}` };
 
@@ -21,9 +22,7 @@ export default async function ConfirmPage({
   const next =
     type === "recovery"
       ? "/account/password"
-      : sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//")
-        ? sp.next
-        : "/";
+      : safeNext(sp.next);
 
   async function confirm() {
     "use server";

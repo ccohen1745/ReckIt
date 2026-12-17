@@ -1,3 +1,4 @@
+import { requireUser } from "@/auth";
 import { getCashFeed, plaidEnabled, type CashFeed, type CashTxnFilter } from "@/lib/plaid";
 import { resolveEntity } from "@/lib/entity-service";
 import { Page, PageBody, PageHeader } from "../ui/shell";
@@ -23,6 +24,7 @@ export default async function CashPage({
     only?: string;
   }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const { entity, entities } = await resolveEntity(sp.e);
   // "Load more" adds 30 days a click; two years is as far back as Plaid goes.

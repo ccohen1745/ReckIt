@@ -3,7 +3,7 @@ import { listGlAccounts, listJobCodes } from "@/lib/plaid";
 import { postedJeLog } from "@/lib/statements";
 import { refsPosted } from "@/lib/gl-search";
 import { resolveEntity } from "@/lib/entity-service";
-import { sessionEmail } from "@/auth";
+import { sessionEmail, requireUser } from "@/auth";
 import { getSrc } from "@/lib/users";
 import { resolvePeriod } from "@/lib/ui";
 import { EntriesClient } from "./client";
@@ -15,6 +15,7 @@ export default async function EntriesPage({
 }: {
   searchParams: Promise<{ p?: string; e?: string }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const { pid } = resolvePeriod(sp);
   const { entity, entities } = await resolveEntity(sp.e);

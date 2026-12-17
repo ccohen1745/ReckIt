@@ -43,15 +43,17 @@ export function tempPassword(): string {
 export async function setTempPassword(email: string): Promise<string> {
   const e = email.trim().toLowerCase();
   const password = tempPassword();
+  // app_metadata, not user_metadata: a signed-in user can rewrite their own
+  // user_metadata, but only the server's secret key can touch app_metadata.
   const meta = { must_change_password: true };
   const existing = await findAccount(e);
   const { error } = existing
     ? await admin().updateUserById(existing.id, {
         password,
         email_confirm: true,
-        user_metadata: { ...existing.user_metadata, ...meta },
+        app_metadata: { ...existing.app_metadata, ...meta },
       })
-    : await admin().createUser({ email: e, password, email_confirm: true, user_metadata: meta });
+    : await admin().createUser({ email: e, password, email_confirm: true, app_metadata: meta });
   if (error) throw new Error(`Supabase: ${error.message}`);
   return password;
 }
@@ -63,14 +65,10 @@ export async function deleteAccount(email: string): Promise<void> {
   if (error) throw new Error(`Supabase: ${error.message}`);
 }
 
-/** First-run setup for AUTH_ADMIN_EMAIL: create the account (or set a
- *  password on one that has never signed in) and return a temporary
- *  password. Refuses once the account has been used, so this can't be used
- *  to take over a live admin account. */
-export async function bootstrapAdmin(): Promise<{ email: string; password: string }> {
-  const email = process.env.AUTH_ADMIN_EMAIL?.trim().toLowerCase();
-  if (!email) throw new Error("AUTH_ADMIN_EMAIL is not set");
-  const existing = await findAccount(email);
-  if (existing?.last_sign_in_at) throw new Error("The admin account is already in use; reset it from Settings instead.");
-  return { email, password: await setTempPassword(email) };
+/** The temporary password has been replaced. */
+export async function clearMustChange(id: string): Promise<void> {
+  const { data } = await admin().getUserById(id);
+  await admin().updateUserById(id, {
+    app_metadata: { ...(data.user?.app_metadata ?? {}), must_change_password: false },
+  });
 }

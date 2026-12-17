@@ -92,14 +92,19 @@ export async function setSrc(email: string, src: string): Promise<string> {
   const e = norm(email);
   const v = normSrc(src);
   const db = await getDb();
-  await db
-    .insert(appUsers)
-    .values({
-      email: e,
-      role: e === breakGlass() ? "admin" : "member",
-      addedBy: "self",
-      src: v,
-    })
-    .onConflictDoUpdate({ target: appUsers.email, set: { src: v } });
+  // Update only: this can never add anyone to the allowlist. The break-glass
+  // admin alone may get a row created.
+  const updated = await db
+    .update(appUsers)
+    .set({ src: v })
+    .where(eq(appUsers.email, e))
+    .returning();
+  if (!updated.length) {
+    if (e !== breakGlass()) throw new Error("No such user");
+    await db
+      .insert(appUsers)
+      .values({ email: e, role: "admin", addedBy: "break-glass", src: v })
+      .onConflictDoNothing();
+  }
   return v;
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { sessionEmail } from "@/auth";
+import { sessionEmail, requireUser } from "@/auth";
 import { BRAND } from "@/lib/brand";
 import { resolveEntity } from "@/lib/entity-service";
 import { getOverview } from "@/lib/overview";
@@ -89,6 +89,7 @@ export default async function Overview({
 }: {
   searchParams: Promise<{ e?: string; p?: string; all?: string }>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const { entity, entities } = await resolveEntity(sp.e);
   const all = sp.all === "1" || !entity;

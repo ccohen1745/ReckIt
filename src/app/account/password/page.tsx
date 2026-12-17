@@ -12,7 +12,7 @@ export default async function ChangePasswordPage({
   const { next } = await searchParams;
   const sb = await supabaseServer();
   const { data } = await sb.auth.getUser();
-  const forced = !!data.user?.user_metadata?.must_change_password;
+  const forced = !!data.user?.app_metadata?.must_change_password;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--canvas)] p-6">
       <div className="w-full max-w-sm rounded-xl border border-[var(--line)] bg-white p-8 shadow-sm">

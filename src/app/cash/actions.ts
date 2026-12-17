@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import { config } from "@/lib/config";
+import { isAdmin } from "@/lib/users";
 import { getEntities } from "@/lib/entity-service";
 import {
   bookCashTxnDetailed,
@@ -20,6 +22,14 @@ import {
 
 async function guard(): Promise<void> {
   if (!(await auth())) throw new Error("Not signed in, or access was removed.");
+}
+
+async function adminGuard(): Promise<void> {
+  const me = await auth();
+  if (!me) throw new Error("Not signed in, or access was removed.");
+  if (config.authEnabled && !(me.email && (await isAdmin(me.email)))) {
+    throw new Error("Only an admin can disconnect a bank.");
+  }
 }
 
 export async function actionSyncTransactions(): Promise<{ ok: boolean; message: string }> {
@@ -218,7 +228,7 @@ export async function actionBookDetailed(
 
 export async function actionRemovePlaidItem(itemId: string): Promise<{ ok: boolean; message: string }> {
   try {
-    await guard();
+    await adminGuard();
     await removePlaidItem(itemId);
     revalidatePath("/cash");
     return { ok: true, message: "Bank disconnected." };

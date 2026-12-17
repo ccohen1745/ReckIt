@@ -1,3 +1,4 @@
+import { requireUser } from "@/auth";
 import { glSources, searchGl, type SearchQuery } from "@/lib/gl-search";
 import { latestGlRefresh } from "@/lib/service";
 import { getEntities } from "@/lib/entity-service";
@@ -24,6 +25,7 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser();
   const sp = await searchParams;
   const entities = await getEntities();
   const q: SearchQuery = {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { sessionEmail } from "@/auth";
+import { sessionEmail, requireUser } from "@/auth";
 import { config } from "@/lib/config";
 import { getSrc } from "@/lib/users";
 import { Page, PageBody, PageHeader } from "../ui/shell";
@@ -8,6 +8,7 @@ import { SrcForm } from "./src-form";
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
+  await requireUser();
   const email = config.authEnabled ? await sessionEmail() : "dev@localhost";
   const src = await getSrc(email);
   return (

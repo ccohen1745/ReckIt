@@ -36,7 +36,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       entities = await getEntities();
     }
   } catch (e) {
-    console.error("layout access/entity check failed — degrading:", e);
+    console.error("layout access/entity check failed:", e);
+    // Fail closed: if access can't be confirmed, show the no-access screen.
+    if (config.authEnabled && email) revoked = true;
   }
   // Signed out (only the login page renders then — the proxy redirects
   // everything else there): no sidebar.

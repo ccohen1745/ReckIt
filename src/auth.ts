@@ -23,3 +23,17 @@ export async function auth(): Promise<{ email: string | null } | null> {
   const { isAllowed } = await import("@/lib/users");
   return (await isAllowed(email)) ? { email } : null;
 }
+
+/** Page guard: the signed-in, allowlisted user's email, or a redirect to the
+ *  login page. Every data page calls this itself: the root layout's check is
+ *  not enough, because client navigations can fetch a page without its
+ *  layout. Fails closed: a database error throws (error page), never allows. */
+export async function requireUser(): Promise<string | null> {
+  if (!config.authEnabled) return null;
+  const email = await sessionEmail();
+  const { redirect } = await import("next/navigation");
+  if (!email) return redirect("/login");
+  const { isAllowed } = await import("@/lib/users");
+  if (!(await isAllowed(email))) return redirect("/login?error=access");
+  return email;
+}

@@ -1,3 +1,4 @@
+import { csvCell, csvCode } from "@/lib/csv-cell";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "crypto";
 import { getDb, schema } from "../db";
@@ -294,7 +295,7 @@ const CSV_HEADER =
 function renderUploadCsv(jes: Je[], p: Period, src = "CC"): string {
   const fallbackEnd = periodEnd(p);
   const rows: string[] = [CSV_HEADER];
-  const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const q = csvCell;
   for (const je of jes) {
     const d = je.entryDate ?? fallbackEnd;
     // UTC fields, deliberately: entry dates are stored as instants, and this
@@ -310,14 +311,14 @@ function renderUploadCsv(jes: Je[], p: Period, src = "CC"): string {
       rows.push(
         [
           periodStr,
-          je.ref,
-          src,
+          csvCode(je.ref),
+          csvCode(src),
           "@",
           String(i + 1),
-          je.entity || DEFAULT_ENTITY,
-          "RE" + l.account.replace("-", ""),
+          csvCode(je.entity || DEFAULT_ENTITY),
+          "RE" + csvCode(l.account.replace("-", "")),
           "@",
-          l.job || "",
+          csvCode(l.job || ""),
           String(jeCents(l.amount) / 100),
           q(l.description.slice(0, 50)),
           dateStr,

@@ -27,7 +27,7 @@ export async function proxy(req: NextRequest) {
     // A temporary password (new account or admin reset) must be replaced
     // before anything else.
     const path = req.nextUrl.pathname;
-    if (data.user.user_metadata?.must_change_password && !path.startsWith("/account/password")) {
+    if (data.user.app_metadata?.must_change_password && !path.startsWith("/account/password")) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ ok: false, error: "Change your password first" }, { status: 403 });
       }
@@ -54,6 +54,6 @@ export const config = {
   // /oauth/authorize and /oauth/decision stay behind sign-in: they need the
   // Supabase session.
   matcher: [
-    "/((?!login|auth/|api/ingest-gl|api/admin/bootstrap|api/admin/bank-map|api/plaid/sync|api/version|api/mcp|\\.well-known/|_next/static|_next/image|favicon.ico|icon.svg).*)",
+    "/((?!(?:login|api/ingest-gl|api/admin/bank-map|api/plaid/sync|api/version|api/mcp|favicon\\.ico|icon\\.svg)(?:/|$)|auth/|\\.well-known/|_next/static/|_next/image).*)",
   ],
 };

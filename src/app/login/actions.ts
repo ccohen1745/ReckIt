@@ -4,10 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isAllowed } from "@/lib/users";
+import { safeNext } from "@/lib/safe-path";
 
 type Result = { ok: boolean; message: string };
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const safePath = (p: string) => (p.startsWith("/") && !p.startsWith("//") ? p : "/");
+const safePath = (p: string) => safeNext(p);
 const WRONG = "Wrong email or password.";
 
 /** Email + password sign-in. Only people an admin added can get in. */
@@ -26,7 +27,7 @@ export async function signIn(email: string, password: string, next: string): Pro
   const { markLogin } = await import("@/lib/users");
   await markLogin(e).catch(() => {});
   redirect(
-    data.user.user_metadata?.must_change_password
+    data.user.app_metadata?.must_change_password
       ? `/account/password?next=${encodeURIComponent(safePath(next))}`
       : safePath(next),
   );

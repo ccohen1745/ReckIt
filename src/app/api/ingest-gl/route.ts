@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ingestOrUser } from "@/lib/cron-auth";
+import { auth } from "@/auth";
+import { config } from "@/lib/config";
+import { isAdmin } from "@/lib/users";
 import { fetchGlFile } from "@/lib/fetch-gl";
 import { errorChain } from "@/lib/db";
 import { ingestGl } from "@/lib/service";
@@ -26,6 +29,13 @@ export async function POST(req: NextRequest) {
   const who = await ingestOrUser(req);
   if (!who) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+  if (who === "user" && config.authEnabled) {
+    // Replacing the ledger is an admin's job.
+    const me = await auth();
+    if (!me?.email || !(await isAdmin(me.email))) {
+      return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+    }
   }
   const pid = safePid(req.nextUrl.searchParams.get("p"));
   const type = req.headers.get("content-type") ?? "";

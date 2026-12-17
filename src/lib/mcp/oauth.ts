@@ -63,6 +63,8 @@ export class OAuthError extends Error {
 
 // ---------- clients ----------
 
+const CLAUDE_HOSTS = ["claude.ai", "claude.com", ...(process.env.MCP_REDIRECT_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)];
+
 function validRedirect(uri: string): boolean {
   let u: URL;
   try {
@@ -71,12 +73,13 @@ function validRedirect(uri: string): boolean {
     return false;
   }
   if (u.hash) return false;
-  if (u.protocol === "https:") return true;
-  // Native clients (Claude Code, Claude Desktop) listen on loopback.
+  if (u.username || u.password) return false;
+  // Registration is open (that is what "dynamic" means), so the redirect is
+  // what stops a stranger's "client" from collecting someone's consent: only
+  // Claude's own callbacks, or loopback for native clients (Claude Code).
+  if (u.protocol === "https:") return CLAUDE_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
   if (u.protocol === "http:") return ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-  // Private-use schemes for installed apps (e.g. claude://…) — never the
-  // schemes a browser would execute.
-  return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol) && !["javascript:", "data:", "file:", "vbscript:"].includes(u.protocol);
+  return false;
 }
 
 export async function registerClient(input: {
@@ -87,7 +90,7 @@ export async function registerClient(input: {
   if (!uris.length || uris.length > 10 || uris.some((u) => u.length > 500 || !validRedirect(u))) {
     throw new OAuthError(
       "invalid_redirect_uri",
-      "redirect_uris must be 1–10 https URLs (or http loopback / app-scheme URLs for native clients).",
+      "redirect_uris must be 1–10 Claude callback URLs (claude.ai / claude.com) or http loopback URLs.",
     );
   }
   const name = String(input.client_name ?? "").trim().slice(0, 80) || "MCP client";

@@ -19,6 +19,12 @@ import { getSrc } from "@/lib/users";
 // X-Export-Count header carries the batch count the CSV body can't, and
 // no-store keeps a cached 200 from standing in for the mutation.
 export async function GET(req: NextRequest) {
+  // This GET writes, so only the app's own pages may call it: a link or
+  // image on another site must not be able to flip batches to Exported.
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    return NextResponse.json({ ok: false, error: "Cross-site request refused" }, { status: 403 });
+  }
   const who = await auth();
   if (!who) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });

@@ -19,7 +19,9 @@ export default async function LoginPage({
         <p className="mt-1 text-sm text-[var(--muted)]">{BRAND.tagline}</p>
         {sp.error && (
           <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            That link expired or was already used. Request a new one, or ask your administrator to reset your password.
+            {sp.error === "access"
+              ? "That account doesn't have access to ReckIt. Ask your administrator to add you."
+              : "That link expired or was already used. Request a new one, or ask your administrator to reset your password."}
           </p>
         )}
         <LoginForm next={sp.next ?? "/"} />
