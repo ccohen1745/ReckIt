@@ -54,6 +54,6 @@ export const config = {
   // /oauth/authorize and /oauth/decision stay behind sign-in: they need the
   // Supabase session.
   matcher: [
-    "/((?!login|auth/|api/ingest-gl|api/admin/bootstrap|api/plaid/sync|api/version|api/mcp|\\.well-known/|_next/static|_next/image|favicon.ico|icon.svg).*)",
+    "/((?!login|auth/|api/ingest-gl|api/admin/bootstrap|api/admin/bank-map|api/plaid/sync|api/version|api/mcp|\\.well-known/|_next/static|_next/image|favicon.ico|icon.svg).*)",
   ],
 };

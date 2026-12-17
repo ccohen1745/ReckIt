@@ -1,0 +1,2585 @@
+[
+  {
+    "entity": "R0202",
+    "bank": "Customers Bank",
+    "mask": "2458",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Customers Bank",
+    "mask": "5001",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Flagstar Bank",
+    "mask": "8978",
+    "accountName": "63 WEST REALTY CORP - CK",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Flagstar Bank",
+    "mask": "5591",
+    "accountName": "63 W REALTY CORP ICS",
+    "gl": "1040-2000"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Capital One",
+    "mask": "5044",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Capital One",
+    "mask": "4668",
+    "accountName": null,
+    "gl": "1015-0100"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Capital One",
+    "mask": "Multiple Accounts",
+    "accountName": null,
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Flagstar Bank",
+    "mask": "8986",
+    "accountName": null,
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Webster",
+    "mask": "6801",
+    "accountName": null,
+    "gl": "1080-0000"
+  },
+  {
+    "entity": "R0202",
+    "bank": "Webster",
+    "mask": "9028",
+    "accountName": null,
+    "gl": "1080-0100"
+  },
+  {
+    "entity": "SC0012",
+    "bank": "Flagstar Bank",
+    "mask": "8831",
+    "accountName": "S&S MANAGER LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0012",
+    "bank": "Flagstar Bank",
+    "mask": "5370",
+    "accountName": "S AND S MGR MMA",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "P1002",
+    "bank": "Customers Bank",
+    "mask": "4483",
+    "accountName": "DEMAND DEPOSIT ACCOUNT",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P1002",
+    "bank": "Customers Bank",
+    "mask": "6303",
+    "accountName": "PERSONAL MM",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P1002",
+    "bank": "Flagstar Bank",
+    "mask": "1610",
+    "accountName": "SHIRLEY R PODOLSKY",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "L2031",
+    "bank": "City National of Florida",
+    "mask": "2253",
+    "accountName": "REGULAR COMMERCIAL CHECKING",
+    "gl": "1097-0000"
+  },
+  {
+    "entity": "L2031",
+    "bank": "City National of Florida",
+    "mask": "2271",
+    "accountName": "COMMERCIAL MONEY MARKET DEPOSIT",
+    "gl": "1097-0100"
+  },
+  {
+    "entity": "L2031",
+    "bank": "Customers Bank",
+    "mask": "3058",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "L2031",
+    "bank": "Customers Bank",
+    "mask": "5600",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0011",
+    "bank": "Flagstar Bank",
+    "mask": "8939",
+    "accountName": "J & S MANAGER LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0011",
+    "bank": "Flagstar Bank",
+    "mask": "5389",
+    "accountName": "J AND S MGR MMA",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "T0802",
+    "bank": "Flagstar Bank",
+    "mask": "0229",
+    "accountName": "4 PODOLSKY TRUST",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "T0802",
+    "bank": "Flagstar Bank",
+    "mask": "1296",
+    "accountName": "4 PODOLSKY TRUST",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "T0802",
+    "bank": "Flagstar Bank",
+    "mask": "8924",
+    "accountName": "4 PODOLSKY Tst ICS",
+    "gl": "1040-2000"
+  },
+  {
+    "entity": "H0104",
+    "bank": "Capital One",
+    "mask": "0489",
+    "accountName": null,
+    "gl": "10350"
+  },
+  {
+    "entity": "H0104",
+    "bank": "Customers Bank",
+    "mask": "7206",
+    "accountName": null,
+    "gl": "10345"
+  },
+  {
+    "entity": "H0104",
+    "bank": "Customers Bank",
+    "mask": "0301",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": "H0104",
+    "bank": "Flagstar Bank",
+    "mask": "6931",
+    "accountName": "PLAZA EAST HOTEL LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0104",
+    "bank": "Flagstar Bank",
+    "mask": "9192",
+    "accountName": "PLAZA EAST HOTEL LLC MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "R0432",
+    "bank": "Customers Bank",
+    "mask": "0102",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0432",
+    "bank": "Customers Bank",
+    "mask": "3922",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0432",
+    "bank": "Flagstar Bank",
+    "mask": "4692",
+    "accountName": "315 MONTROYAL - MMA",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0432",
+    "bank": "Flagstar Bank",
+    "mask": "8105",
+    "accountName": "315 MONTROYAL LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "H0215",
+    "bank": "Flagstar Bank",
+    "mask": "8963",
+    "accountName": "1401 OCEAN LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0215",
+    "bank": "Flagstar Bank",
+    "mask": "9117",
+    "accountName": "1401 OCEAN LLC-MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0216",
+    "bank": "Customers Bank",
+    "mask": "0700",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10353"
+  },
+  {
+    "entity": "H0216",
+    "bank": "Customers Bank",
+    "mask": "2786",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10356"
+  },
+  {
+    "entity": "H0216",
+    "bank": "Customers Bank",
+    "mask": "6885",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0216",
+    "bank": "Customers Bank",
+    "mask": "8876",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10345"
+  },
+  {
+    "entity": "H0216",
+    "bank": "Flagstar Bank",
+    "mask": "8971",
+    "accountName": "WEST 63 EMPIRE ASSOCIATES LLC",
+    "gl": "10300"
+  },
+  {
+    "entity": "T0810",
+    "bank": "Flagstar Bank",
+    "mask": "2644",
+    "accountName": "S&S HOLDING I TRUST",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "T0810",
+    "bank": "Flagstar Bank",
+    "mask": "8916",
+    "accountName": "S&S HOLDING-ICS",
+    "gl": "1040-2000"
+  },
+  {
+    "entity": "H0401",
+    "bank": "BOA",
+    "mask": "7837",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": "H0401",
+    "bank": "BOA",
+    "mask": "9398",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": "H0401",
+    "bank": "Flagstar Bank",
+    "mask": "0506",
+    "accountName": "54TH LED ASSOCIATES LLC",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0401",
+    "bank": "Flagstar Bank",
+    "mask": "6459",
+    "accountName": "54TH LED ASSOCIATES LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0101",
+    "bank": "BOA",
+    "mask": "7918",
+    "accountName": "BRITTANIA 54TH HOTEL CORP.",
+    "gl": null
+  },
+  {
+    "entity": "H0101",
+    "bank": "BOA",
+    "mask": "9786",
+    "accountName": "BRITTANIA 54TH HOTEL CORP.",
+    "gl": null
+  },
+  {
+    "entity": "H0101",
+    "bank": "Flagstar Bank",
+    "mask": "5896",
+    "accountName": "BRITTANIA 54TH HOTEL CORP.",
+    "gl": "10300"
+  },
+  {
+    "entity": "H0101",
+    "bank": "Flagstar Bank",
+    "mask": "0053",
+    "accountName": "BRITTANIA 54TH HOTEL CORP.",
+    "gl": "10250"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Customers Bank",
+    "mask": "1692",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Customers Bank",
+    "mask": "4235",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Customers Bank",
+    "mask": "7417",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Capital One",
+    "mask": "0145",
+    "accountName": "SPV Realty LC",
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Capital One",
+    "mask": "0269",
+    "accountName": "SPV Realty LC",
+    "gl": "1015-0100"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Flagstar Bank",
+    "mask": "8994",
+    "accountName": "SPV Realty LC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0203",
+    "bank": "Flagstar Bank",
+    "mask": "9001",
+    "accountName": "SPV Realty LC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Customers Bank",
+    "mask": "3193",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Customers Bank",
+    "mask": "5733",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Capital One",
+    "mask": "9953",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Capital One",
+    "mask": "3527",
+    "accountName": null,
+    "gl": "1015-0100"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Capital One",
+    "mask": "Multiple Accounts",
+    "accountName": null,
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Flagstar Bank",
+    "mask": "8943",
+    "accountName": null,
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0201",
+    "bank": "Flagstar Bank",
+    "mask": "8951",
+    "accountName": null,
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "T0809",
+    "bank": "Flagstar Bank",
+    "mask": "2652",
+    "accountName": "J&S HOLDING I TRUST",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "T0809",
+    "bank": "Ocean",
+    "mask": "909",
+    "accountName": null,
+    "gl": "1085-2000"
+  },
+  {
+    "entity": "H0113",
+    "bank": "Flagstar Bank",
+    "mask": "1474",
+    "accountName": "MARCEL 201 LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0113",
+    "bank": "Flagstar Bank",
+    "mask": "1482",
+    "accountName": "MARCEL 201 LLC MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "T0801",
+    "bank": "Flagstar Bank",
+    "mask": "0210",
+    "accountName": "TWO P'S FOR LIFE TRUST",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "T0801",
+    "bank": "Flagstar Bank",
+    "mask": "1466",
+    "accountName": "TWO P'S FOR LIFE TRUST",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "T0801",
+    "bank": "Ocean",
+    "mask": "309",
+    "accountName": null,
+    "gl": "1085-2000"
+  },
+  {
+    "entity": "R0341",
+    "bank": "Customers Bank",
+    "mask": "6837",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0341",
+    "bank": "Customers Bank",
+    "mask": "9926",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0341",
+    "bank": "Flagstar Bank",
+    "mask": "2613",
+    "accountName": "BUILDING 317 W 45 LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0341",
+    "bank": "Flagstar Bank",
+    "mask": "1537",
+    "accountName": "BUILDING 317 W 45 LLC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "H0126",
+    "bank": "Flagstar Bank",
+    "mask": "1369",
+    "accountName": "ASTOR HOTEL 465 LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0126",
+    "bank": "Flagstar Bank",
+    "mask": "9133",
+    "accountName": "ASTOR HOTEL 465 LLC MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "Q0655",
+    "bank": "Customers Bank",
+    "mask": "0755",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0655",
+    "bank": "Customers Bank",
+    "mask": "3847",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0655",
+    "bank": "Flagstar Bank",
+    "mask": "8927",
+    "accountName": "ASPEN RES UNIT 48 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0655",
+    "bank": "Flagstar Bank",
+    "mask": "8935",
+    "accountName": "ASPEN RES UNIT 48 - MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0252",
+    "bank": "Customers Bank",
+    "mask": "1375",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0252",
+    "bank": "Customers Bank",
+    "mask": "5484",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0252",
+    "bank": "Flagstar Bank",
+    "mask": "4536",
+    "accountName": "BLDG 315 W 94 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0252",
+    "bank": "Flagstar Bank",
+    "mask": "4544",
+    "accountName": "BLDG 315 W 94 - MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "H0111",
+    "bank": "Customers Bank",
+    "mask": "2336",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10102900000"
+  },
+  {
+    "entity": "H0111",
+    "bank": "Customers Bank",
+    "mask": "5428",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10102900100"
+  },
+  {
+    "entity": "H0111",
+    "bank": "Capital One",
+    "mask": "8424",
+    "accountName": null,
+    "gl": "10101500000"
+  },
+  {
+    "entity": "R0251",
+    "bank": "Customers Bank",
+    "mask": "4519",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0251",
+    "bank": "Customers Bank",
+    "mask": "7610",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0251",
+    "bank": "Flagstar Bank",
+    "mask": "4463",
+    "accountName": "BLDG 330 W 95 CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0251",
+    "bank": "Flagstar Bank",
+    "mask": "4471",
+    "accountName": "BLDG 330 W 95 MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0329",
+    "bank": "Customers Bank",
+    "mask": "1630",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0329",
+    "bank": "Customers Bank",
+    "mask": "8534",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0329",
+    "bank": "Capital One",
+    "mask": "7723",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "L0605",
+    "bank": "Customers Bank",
+    "mask": "2507",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "L0605",
+    "bank": "Customers Bank",
+    "mask": "6325",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "L0605",
+    "bank": "Customers Bank",
+    "mask": "7975",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1120-0100"
+  },
+  {
+    "entity": "L0605",
+    "bank": "Customers Bank",
+    "mask": "9419",
+    "accountName": "76",
+    "gl": "1120-0000"
+  },
+  {
+    "entity": "SC0002",
+    "bank": "Customers Bank",
+    "mask": "5474",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-5000"
+  },
+  {
+    "entity": "SC0002",
+    "bank": "Customers Bank",
+    "mask": "6748",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0002",
+    "bank": "Customers Bank",
+    "mask": "7691",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC0002",
+    "bank": "Flagstar Bank",
+    "mask": "4297",
+    "accountName": "PROCUREMENT ADVISORS NY LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "Customers Bank",
+    "mask": "1234",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "Customers Bank",
+    "mask": "4330",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0328",
+    "bank": "Flagstar Bank",
+    "mask": "9354",
+    "accountName": "203 W 145 ST ASSOC - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "Flagstar Bank",
+    "mask": "9362",
+    "accountName": "203 W 145 ST ASSOC - MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0328",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1110-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1130-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1115-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1125-0000"
+  },
+  {
+    "entity": "R0328",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1140-0000"
+  },
+  {
+    "entity": "H0102",
+    "bank": "Flagstar Bank",
+    "mask": "1326",
+    "accountName": "ALI BABA HOTEL CORP",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0102",
+    "bank": "Flagstar Bank",
+    "mask": "9184",
+    "accountName": "ALI BABA HOTEL CORP - MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "R0338",
+    "bank": "Customers Bank",
+    "mask": "0535",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0338",
+    "bank": "Customers Bank",
+    "mask": "7443",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0338",
+    "bank": "Flagstar Bank",
+    "mask": "5605",
+    "accountName": "83RD SH LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Customers Bank",
+    "mask": "1139",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Customers Bank",
+    "mask": "8043",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Flagstar Bank",
+    "mask": "8940",
+    "accountName": "LYFE HOLIDAY LLC",
+    "gl": "1040-9000"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Webster",
+    "mask": "6343",
+    "accountName": null,
+    "gl": "1080-0000"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Webster",
+    "mask": "4708",
+    "accountName": null,
+    "gl": "1080-2000"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Webster",
+    "mask": "6348",
+    "accountName": null,
+    "gl": "1080-0100"
+  },
+  {
+    "entity": "Q0652",
+    "bank": "Webster",
+    "mask": "2631",
+    "accountName": null,
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "P1001",
+    "bank": "Customers Bank",
+    "mask": "1301",
+    "accountName": "DEMAND DEPOSIT ACCOUNT",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P1001",
+    "bank": "Customers Bank",
+    "mask": "4393",
+    "accountName": "PERSONAL MM",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P1001",
+    "bank": "Flagstar Bank",
+    "mask": "1629",
+    "accountName": "SHARON J OLSON",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "H0801",
+    "bank": "Customers Bank",
+    "mask": "1522",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0801",
+    "bank": "Customers Bank",
+    "mask": "8980",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10250"
+  },
+  {
+    "entity": "R0363",
+    "bank": "Customers Bank",
+    "mask": "7061",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0363",
+    "bank": "Customers Bank",
+    "mask": "9602",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0363",
+    "bank": "Flagstar Bank",
+    "mask": "4579",
+    "accountName": "BUILDING 316 W 95 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0363",
+    "bank": "Flagstar Bank",
+    "mask": "4587",
+    "accountName": "BUILDING 316 W 95 - MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "SC0606",
+    "bank": "Customers Bank",
+    "mask": "0821",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0606",
+    "bank": "Capital One",
+    "mask": "7668",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "SC0606",
+    "bank": "Customers Bank",
+    "mask": "3923",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0352",
+    "bank": "Customers Bank",
+    "mask": "0647",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0352",
+    "bank": "Customers Bank",
+    "mask": "3740",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0352",
+    "bank": "Flagstar Bank",
+    "mask": "4218",
+    "accountName": "BLDG 55 CPN CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0352",
+    "bank": "Flagstar Bank",
+    "mask": "4226",
+    "accountName": "BLDG 55 CPN MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "T0812",
+    "bank": "Customers Bank",
+    "mask": "3842",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "T0812",
+    "bank": "Customers Bank",
+    "mask": "6388",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "T0812",
+    "bank": "Capital One",
+    "mask": "0010",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "H0106",
+    "bank": "Customers Bank",
+    "mask": "1367",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0106",
+    "bank": "Customers Bank",
+    "mask": "8276",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10260"
+  },
+  {
+    "entity": "H0106",
+    "bank": "Flagstar Bank",
+    "mask": "0158",
+    "accountName": "243 W 55 ASSOCIATES LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "R0353",
+    "bank": "Customers Bank",
+    "mask": "0476",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0353",
+    "bank": "Customers Bank",
+    "mask": "7385",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0353",
+    "bank": "Flagstar Bank",
+    "mask": "5066",
+    "accountName": "BUILDING 610 LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0353",
+    "bank": "Flagstar Bank",
+    "mask": "1545",
+    "accountName": "BUILDING 610 LLC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "SC1352",
+    "bank": "Flagstar Bank",
+    "mask": "3527",
+    "accountName": "55 ON THE PARK LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "H0225",
+    "bank": "Capital One",
+    "mask": "9504",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": "H0225",
+    "bank": "Customers Bank",
+    "mask": "1825",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": "H0225",
+    "bank": "Flagstar Bank",
+    "mask": "8998",
+    "accountName": "ASBURY F&B LLC",
+    "gl": "10070"
+  },
+  {
+    "entity": "T0811",
+    "bank": "Capital One",
+    "mask": "0002",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "T0811",
+    "bank": "Customers Bank",
+    "mask": "1757",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "Customers Bank",
+    "mask": "2587",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "Customers Bank",
+    "mask": "3859",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "Flagstar Bank",
+    "mask": "1879",
+    "accountName": "ARBORS SQUARE TX LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "KEB Hana",
+    "mask": "0187",
+    "accountName": "CAPITAL EXPENDITURE",
+    "gl": "1076-0100"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "KEB Hana",
+    "mask": "7095",
+    "accountName": "OPERATING ACCOUNT",
+    "gl": "1076-0000"
+  },
+  {
+    "entity": "Q0654",
+    "bank": "KEB Hana",
+    "mask": "7111",
+    "accountName": "TENANT ACCOUNT",
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "SC0942",
+    "bank": "Customers Bank",
+    "mask": "7665",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC0942",
+    "bank": "Customers Bank",
+    "mask": "8934",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0942",
+    "bank": "Flagstar Bank",
+    "mask": "6627",
+    "accountName": "YSY HOLDING LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0343",
+    "bank": "Chase",
+    "mask": "9465",
+    "accountName": null,
+    "gl": "1010-0000"
+  },
+  {
+    "entity": "SC1329",
+    "bank": "Customers Bank",
+    "mask": "2740",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC1329",
+    "bank": "Customers Bank",
+    "mask": "9643",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC1329",
+    "bank": "Flagstar Bank",
+    "mask": "9882",
+    "accountName": null,
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0228",
+    "bank": "Customers Bank",
+    "mask": "3572",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0228",
+    "bank": "Customers Bank",
+    "mask": "6663",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0228",
+    "bank": "Flagstar Bank",
+    "mask": "4501",
+    "accountName": "BLDG 2027-CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0228",
+    "bank": "Flagstar Bank",
+    "mask": "4528",
+    "accountName": "BLDG 2027-MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "P0901",
+    "bank": "Customers Bank",
+    "mask": "4247",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0901",
+    "bank": "Customers Bank",
+    "mask": "7338",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0901",
+    "bank": "Capital One",
+    "mask": "0722",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "L2025",
+    "bank": "Customers Bank",
+    "mask": "8388",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "H0405",
+    "bank": "Customers Bank",
+    "mask": "1720",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0405",
+    "bank": "Customers Bank",
+    "mask": "9900",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10260"
+  },
+  {
+    "entity": "H0405",
+    "bank": "Flagstar Bank",
+    "mask": "0166",
+    "accountName": "500TH LED ASSOCIATES LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "Q0659",
+    "bank": "Customers Bank",
+    "mask": "2210",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0659",
+    "bank": "Customers Bank",
+    "mask": "9666",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0659",
+    "bank": "Flagstar Bank",
+    "mask": "0662",
+    "accountName": "500 N HIGHLAND- CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0659",
+    "bank": "Flagstar Bank",
+    "mask": "0670",
+    "accountName": "500 N HIGHLAND-MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0206",
+    "bank": "Customers Bank",
+    "mask": "1979",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0206",
+    "bank": "Customers Bank",
+    "mask": "8338",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0206",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1110-0000"
+  },
+  {
+    "entity": "R0206",
+    "bank": "Capital One",
+    "mask": "0706",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0206",
+    "bank": "NYCB",
+    "mask": "4170",
+    "accountName": null,
+    "gl": "1030-0000"
+  },
+  {
+    "entity": "R0385",
+    "bank": "Flagstar Bank",
+    "mask": "5617",
+    "accountName": "PALMER PARTNERS LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0001",
+    "bank": "Customers Bank",
+    "mask": "3906",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC0001",
+    "bank": "Customers Bank",
+    "mask": "6445",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0001",
+    "bank": "Flagstar Bank",
+    "mask": "9145",
+    "accountName": "AMSTERDAM HOSPITALITY, LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0001",
+    "bank": "Capital One",
+    "mask": "9627",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "SC0001",
+    "bank": "Flagstar Bank",
+    "mask": "8420",
+    "accountName": null,
+    "gl": "1040-5000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "Customers Bank",
+    "mask": "3977",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "Customers Bank",
+    "mask": "7069",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "Flagstar Bank",
+    "mask": "6988",
+    "accountName": "TRISTATE REALTY HOLDINGS LLC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1110-0000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1130-0000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "No bank named",
+    "mask": null,
+    "accountName": null,
+    "gl": "1115-0000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "Flagstar Bank",
+    "mask": "6254",
+    "accountName": null,
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0705",
+    "bank": "Webster",
+    "mask": "4735",
+    "accountName": null,
+    "gl": "1080-2000"
+  },
+  {
+    "entity": "Q0740",
+    "bank": "Customers Bank",
+    "mask": "1858",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0740",
+    "bank": "Customers Bank",
+    "mask": "4950",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0740",
+    "bank": "Flagstar Bank",
+    "mask": "4732",
+    "accountName": "ICH FUNDING LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0740",
+    "bank": "Flagstar Bank",
+    "mask": "4767",
+    "accountName": "ICH FUNDING LLC MMA",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "Q0740",
+    "bank": "Webster",
+    "mask": "4006",
+    "accountName": null,
+    "gl": "1080-0000"
+  },
+  {
+    "entity": "H0411",
+    "bank": "Customers Bank",
+    "mask": "0645",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "10102900100"
+  },
+  {
+    "entity": "H0411",
+    "bank": "Customers Bank",
+    "mask": "1915",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10102900000"
+  },
+  {
+    "entity": "H0411",
+    "bank": "Capital One",
+    "mask": "1665",
+    "accountName": null,
+    "gl": "10101500000"
+  },
+  {
+    "entity": "R0418",
+    "bank": "Flagstar Bank",
+    "mask": "4595",
+    "accountName": "BLDG 203 W 145CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0418",
+    "bank": "Flagstar Bank",
+    "mask": "4609",
+    "accountName": "BLDG 203 W 145 MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "SC0004",
+    "bank": "TD",
+    "mask": "9115",
+    "accountName": null,
+    "gl": "1065-0000"
+  },
+  {
+    "entity": "R0749",
+    "bank": "Customers Bank",
+    "mask": "6362",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0749",
+    "bank": "Customers Bank",
+    "mask": "9456",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC1203",
+    "bank": "Customers Bank",
+    "mask": "1662",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC1203",
+    "bank": "Capital One",
+    "mask": "2415",
+    "accountName": null,
+    "gl": "1015-0400"
+  },
+  {
+    "entity": "SC1203",
+    "bank": "Customers Bank",
+    "mask": "9125",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC1203",
+    "bank": "Flagstar Bank",
+    "mask": "5058",
+    "accountName": null,
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0915",
+    "bank": "Customers Bank",
+    "mask": "0402",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0915",
+    "bank": "Customers Bank",
+    "mask": "3500",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC0915",
+    "bank": "Flagstar Bank",
+    "mask": "4366",
+    "accountName": "BLUE SQ CONS CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0915",
+    "bank": "Flagstar Bank",
+    "mask": "4374",
+    "accountName": "BLUE SQ CONS MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "SC0005",
+    "bank": "Customers Bank",
+    "mask": "7169",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0005",
+    "bank": "Customers Bank",
+    "mask": "4625",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0373",
+    "bank": "Customers Bank",
+    "mask": "0186",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0373",
+    "bank": "Customers Bank",
+    "mask": "7644",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0349",
+    "bank": "Customers Bank",
+    "mask": "5069",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0349",
+    "bank": "Customers Bank",
+    "mask": "8161",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0349",
+    "bank": "Flagstar Bank",
+    "mask": "4420",
+    "accountName": "BUILDING 433 LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0349",
+    "bank": "Flagstar Bank",
+    "mask": "4439",
+    "accountName": "BUILDING 433 LLC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "SC1341",
+    "bank": "Flagstar Bank",
+    "mask": "6419",
+    "accountName": "A PLUS PLUS MANAGEMENT LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0210",
+    "bank": "Customers Bank",
+    "mask": "1254",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0210",
+    "bank": "Customers Bank",
+    "mask": "8713",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0210",
+    "bank": "Capital One",
+    "mask": "0692",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0223",
+    "bank": "Customers Bank",
+    "mask": "2359",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0223",
+    "bank": "Customers Bank",
+    "mask": "5448",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0223",
+    "bank": "Capital One",
+    "mask": "7172",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "SC0006",
+    "bank": "Customers Bank",
+    "mask": "2948",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "SC0006",
+    "bank": "Customers Bank",
+    "mask": "9850",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0919",
+    "bank": "Customers Bank",
+    "mask": "1151",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0919",
+    "bank": "Customers Bank",
+    "mask": "8055",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0919",
+    "bank": "Capital One",
+    "mask": "6766",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "SC0618",
+    "bank": "Capital One",
+    "mask": "0037",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "SC0618",
+    "bank": "Customers Bank",
+    "mask": "0126",
+    "accountName": null,
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0335",
+    "bank": "Flagstar Bank",
+    "mask": "4234",
+    "accountName": "BLDG 1645 CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "P0943",
+    "bank": "Customers Bank",
+    "mask": "3119",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0943",
+    "bank": "Customers Bank",
+    "mask": "6211",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0943",
+    "bank": "Capital One",
+    "mask": "5044",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0650",
+    "bank": "Customers Bank",
+    "mask": "0953",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0650",
+    "bank": "Customers Bank",
+    "mask": "8411",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "H0103",
+    "bank": "Flagstar Bank",
+    "mask": "1334",
+    "accountName": "EAST SIDE INN LLC MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "H0103",
+    "bank": "Flagstar Bank",
+    "mask": "1342",
+    "accountName": "EAST SIDE INN LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "R0205",
+    "bank": "Customers Bank",
+    "mask": "1377",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0205",
+    "bank": "Capital One",
+    "mask": "0676",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0205",
+    "bank": "Customers Bank",
+    "mask": "4466",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0374",
+    "bank": "Customers Bank",
+    "mask": "3356",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0374",
+    "bank": "Customers Bank",
+    "mask": "5896",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0374",
+    "bank": "Capital One",
+    "mask": "3703",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "Q0658",
+    "bank": "Customers Bank",
+    "mask": "0768",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0658",
+    "bank": "Customers Bank",
+    "mask": "7670",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0658",
+    "bank": "Flagstar Bank",
+    "mask": "9257",
+    "accountName": "1906 ASSOCIATES - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0219",
+    "bank": "Customers Bank",
+    "mask": "1955",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0219",
+    "bank": "Customers Bank",
+    "mask": "3774",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0219",
+    "bank": "Flagstar Bank",
+    "mask": "4706",
+    "accountName": "BLDG 2263 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "SC0941",
+    "bank": "Flagstar Bank",
+    "mask": "8706",
+    "accountName": "MOUNTAIN EQUITIES 2012 LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "H0316",
+    "bank": "Capital One",
+    "mask": "1832",
+    "accountName": null,
+    "gl": "10050"
+  },
+  {
+    "entity": "H0316",
+    "bank": "Customers Bank",
+    "mask": "1686",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "10070"
+  },
+  {
+    "entity": "R0314",
+    "bank": "Flagstar Bank",
+    "mask": "4331",
+    "accountName": "BLDG 159 E 115 CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "L0615",
+    "bank": "Customers Bank",
+    "mask": "1734",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "L0615",
+    "bank": "Customers Bank",
+    "mask": "9191",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "L0615",
+    "bank": "Flagstar Bank",
+    "mask": "2628",
+    "accountName": "N2 LENDING LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "T0821",
+    "bank": "Capital One",
+    "mask": "8065",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "T0821",
+    "bank": "Customers Bank",
+    "mask": "4573",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "T0822",
+    "bank": "Capital One",
+    "mask": "8057",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "T0822",
+    "bank": "Customers Bank",
+    "mask": "4871",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0649",
+    "bank": "Customers Bank",
+    "mask": "2594",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0649",
+    "bank": "Customers Bank",
+    "mask": "5142",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0656",
+    "bank": "Customers Bank",
+    "mask": "5680",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0656",
+    "bank": "Customers Bank",
+    "mask": "6697",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0656",
+    "bank": "Flagstar Bank",
+    "mask": "8900",
+    "accountName": "ASPEN RES UNIT 22 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0656",
+    "bank": "Flagstar Bank",
+    "mask": "8919",
+    "accountName": "ASPEN RES UNIT 22 - MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0327",
+    "bank": "Customers Bank",
+    "mask": "1543",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0327",
+    "bank": "Customers Bank",
+    "mask": "3365",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0327",
+    "bank": "Flagstar Bank",
+    "mask": "4188",
+    "accountName": "BUILDING 515 W 148 CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "P0902",
+    "bank": "Customers Bank",
+    "mask": "6614",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0902",
+    "bank": "Customers Bank",
+    "mask": "9711",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0902",
+    "bank": "Capital One",
+    "mask": "0714",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Customers Bank",
+    "mask": "2157",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Customers Bank",
+    "mask": "5248",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Flagstar Bank",
+    "mask": "9605",
+    "accountName": "LYFE JACKSONVILLE CK",
+    "gl": "1040-9000"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Flagstar Bank",
+    "mask": "9613",
+    "accountName": "LYFE JACKSONVILLE MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Webster",
+    "mask": "3964",
+    "accountName": null,
+    "gl": "1080-0000"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Webster",
+    "mask": "7349",
+    "accountName": null,
+    "gl": "1080-0100"
+  },
+  {
+    "entity": "Q0653",
+    "bank": "Webster",
+    "mask": "2601",
+    "accountName": null,
+    "gl": "1105-0000"
+  },
+  {
+    "entity": "R0222",
+    "bank": "Customers Bank",
+    "mask": "1784",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0222",
+    "bank": "Capital One",
+    "mask": "8803",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0222",
+    "bank": "Customers Bank",
+    "mask": "4876",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0651",
+    "bank": "Customers Bank",
+    "mask": "0214",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0651",
+    "bank": "Customers Bank",
+    "mask": "7120",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0305",
+    "bank": "Flagstar Bank",
+    "mask": "4765",
+    "accountName": "1645 1ST AVE - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0752",
+    "bank": "Customers Bank",
+    "mask": "8842",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0207",
+    "bank": "Customers Bank",
+    "mask": "1925",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0207",
+    "bank": "Flagstar Bank",
+    "mask": "4293",
+    "accountName": "TUNNEL CONDOS LLC CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0207",
+    "bank": "Customers Bank",
+    "mask": "5017",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0308",
+    "bank": "Flagstar Bank",
+    "mask": "4641",
+    "accountName": "203211 W 145 - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0118",
+    "bank": "Customers Bank",
+    "mask": "3735",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0118",
+    "bank": "Capital One",
+    "mask": "7676",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0118",
+    "bank": "Customers Bank",
+    "mask": "1196",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "L0616",
+    "bank": "Customers Bank",
+    "mask": "4062",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "L0616",
+    "bank": "Customers Bank",
+    "mask": "7156",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "L0616",
+    "bank": "Flagstar Bank",
+    "mask": "2636",
+    "accountName": "N4 LENDING LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0321",
+    "bank": "Flagstar Bank",
+    "mask": "4781",
+    "accountName": "CIRCUIT LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0431",
+    "bank": "Flagstar Bank",
+    "mask": "4676",
+    "accountName": "330 CONTINENTAL - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "H0800",
+    "bank": "Flagstar Bank",
+    "mask": "8937",
+    "accountName": "BLUEBERRY HOSPITALITY LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "R0261",
+    "bank": "Flagstar Bank",
+    "mask": "4722",
+    "accountName": "BUILDING 323 W 45 LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0712",
+    "bank": "Capital One",
+    "mask": "5511",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "Q0712",
+    "bank": "Customers Bank",
+    "mask": "0126",
+    "accountName": null,
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "H0230",
+    "bank": "Flagstar Bank",
+    "mask": "1377",
+    "accountName": "ERICA LEE CORP",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0230",
+    "bank": "Flagstar Bank",
+    "mask": "1385",
+    "accountName": "ERICA LEE CORP MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "B0838",
+    "bank": "Customers Bank",
+    "mask": "3123",
+    "accountName": "76",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0307",
+    "bank": "Flagstar Bank",
+    "mask": "4811",
+    "accountName": "515 WEST 148TH ST - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0750",
+    "bank": "Customers Bank",
+    "mask": "5392",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0750",
+    "bank": "Customers Bank",
+    "mask": "7933",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0304",
+    "bank": "Flagstar Bank",
+    "mask": "4846",
+    "accountName": "159 E 115TH STREET LLC CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "B0836",
+    "bank": "Capital One",
+    "mask": "5999",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "H0105",
+    "bank": "Flagstar Bank",
+    "mask": "1415",
+    "accountName": "JENNAS LLC",
+    "gl": "10050"
+  },
+  {
+    "entity": "H0105",
+    "bank": "Flagstar Bank",
+    "mask": "1423",
+    "accountName": "JENNAS LLC MMA",
+    "gl": "10250"
+  },
+  {
+    "entity": "Q0602",
+    "bank": "Flagstar Bank",
+    "mask": "9303",
+    "accountName": "BENTLEY RIDGE A CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0657",
+    "bank": "Customers Bank",
+    "mask": "3127",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0657",
+    "bank": "Customers Bank",
+    "mask": "5671",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "Q0657",
+    "bank": "Flagstar Bank",
+    "mask": "9060",
+    "accountName": "ASPEN RITZ 8203-CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "Q0657",
+    "bank": "Flagstar Bank",
+    "mask": "9079",
+    "accountName": "ASPEN RITZ 8203-MM",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "Q0603",
+    "bank": "Flagstar Bank",
+    "mask": "9338",
+    "accountName": "BENTLEY RIDGE B - CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0747",
+    "bank": "Customers Bank",
+    "mask": "1509",
+    "accountName": "76",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0747",
+    "bank": "Flagstar Bank",
+    "mask": "9230",
+    "accountName": "530 WEST LLC",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "R0217",
+    "bank": "Customers Bank",
+    "mask": "6589",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0217",
+    "bank": "Flagstar Bank",
+    "mask": "4315",
+    "accountName": "BUILDING W 9 CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0217",
+    "bank": "Customers Bank",
+    "mask": "4045",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "R0348",
+    "bank": "Flagstar Bank",
+    "mask": "4552",
+    "accountName": null,
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0501",
+    "bank": "Flagstar Bank",
+    "mask": "8862",
+    "accountName": "CALI SUITES- CK",
+    "gl": "1040-0100"
+  },
+  {
+    "entity": "H0144",
+    "bank": "Customers Bank",
+    "mask": "6057",
+    "accountName": null,
+    "gl": null
+  },
+  {
+    "entity": null,
+    "bank": "Flagstar Bank",
+    "mask": "4546",
+    "accountName": "JAY N PODOLSKY",
+    "gl": null
+  },
+  {
+    "entity": null,
+    "bank": "Flagstar Bank",
+    "mask": "6562",
+    "accountName": "TZUR 187 STREET LLC",
+    "gl": null
+  },
+  {
+    "entity": "R0420",
+    "bank": "Capital One",
+    "mask": "5241",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0420",
+    "bank": "Customers Bank",
+    "mask": "7140",
+    "accountName": null,
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0420",
+    "bank": "Customers Bank",
+    "mask": "4599",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "Q0739A",
+    "bank": "Customers Bank",
+    "mask": "7999",
+    "accountName": null,
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0352B",
+    "bank": "Customers Bank",
+    "mask": "4839",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0946",
+    "bank": "Capital One",
+    "mask": "7349",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "P0946",
+    "bank": "Customers Bank",
+    "mask": "4218",
+    "accountName": null,
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "SC0003",
+    "bank": "Flagstar Bank",
+    "mask": "9072",
+    "accountName": "SKY PLUS MANAGEMENT LLC",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "P0920",
+    "bank": "Customers Bank",
+    "mask": "3524",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0920",
+    "bank": "Customers Bank",
+    "mask": "4794",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0920",
+    "bank": "Capital One",
+    "mask": "2110",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "P0909",
+    "bank": "Customers Bank",
+    "mask": "1127",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0909",
+    "bank": "Customers Bank",
+    "mask": "4220",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0909",
+    "bank": "Capital One",
+    "mask": "5136",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "P0927",
+    "bank": "Customers Bank",
+    "mask": "0405",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0927",
+    "bank": "Customers Bank",
+    "mask": "7314",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0927",
+    "bank": "Capital One",
+    "mask": "7618",
+    "accountName": null,
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0208",
+    "bank": "Customers Bank",
+    "mask": "4216",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "R0208",
+    "bank": "Flagstar Bank",
+    "mask": "4277",
+    "accountName": "2027 SEVEN CK",
+    "gl": "1040-0000"
+  },
+  {
+    "entity": "R0208",
+    "bank": "Customers Bank",
+    "mask": "7314",
+    "accountName": null,
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0948",
+    "bank": "Customers Bank",
+    "mask": "4940",
+    "accountName": "BUSINESS ANALYSIS",
+    "gl": "1035-0000"
+  },
+  {
+    "entity": "P0948",
+    "bank": "Customers Bank",
+    "mask": "8032",
+    "accountName": "BUS MONEY MARKET",
+    "gl": "1035-0100"
+  },
+  {
+    "entity": "P0948",
+    "bank": "Capital One",
+    "mask": "9071",
+    "accountName": "Sky 48 LLC",
+    "gl": "1015-0000"
+  },
+  {
+    "entity": "R0318",
+    "bank": "Flagstar Bank",
+    "mask": "4749",
+    "accountName": "106 W 83RD CK",
+    "gl": "1040-0000"
+  }
+]
