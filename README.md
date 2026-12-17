@@ -69,8 +69,8 @@ morning GL task posts straight to the Railway address, which avoids Vercel's
 ### 2. Supabase (sign-in only)
 Supabase holds no app data: only Auth. Set `NEXT_PUBLIC_SUPABASE_URL` and
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. In Auth > URL Configuration, set
-**Site URL** to the Railway domain and add `https://<domain>/auth/callback` to
-**Redirect URLs**.
+**Site URL** to the public address (`APP_BASE_URL`) and add
+`https://<address>/auth/callback` to **Redirect URLs**.
 
 The allowlist (`app_users`) lives in the Railway database. Set
 `AUTH_ADMIN_EMAIL` to your email for the first sign-in, then add people on
