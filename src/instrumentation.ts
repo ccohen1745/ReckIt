@@ -16,3 +16,28 @@ export async function register() {
     return JSON.stringify(r).slice(0, 500);
   });
 }
+
+// Server-side error telemetry. Production RSC errors reach the browser as an
+// opaque digest; this hook sees the real error first and writes one compact
+// line to the logs, so a digest in a screenshot can be matched to the actual
+// message, stack and route in Railway's logs.
+export function onRequestError(
+  err: unknown,
+  request: { path?: string; url?: string; method?: string },
+  context: { routerKind?: string; routePath?: string; routeType?: string },
+): void {
+  const e = err as { message?: string; digest?: string; code?: string; stack?: string };
+  console.error(
+    "[app-error]",
+    JSON.stringify({
+      digest: e?.digest ?? null,
+      code: e?.code ?? null,
+      message: e?.message ?? String(err),
+      path: request?.path ?? request?.url ?? null,
+      method: request?.method ?? null,
+      route: context?.routePath ?? null,
+      kind: context?.routeType ?? context?.routerKind ?? null,
+      stack: (e?.stack ?? "").split("\n").slice(0, 5).join(" | "),
+    }),
+  );
+}
