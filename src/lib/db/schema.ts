@@ -176,6 +176,8 @@ export const appUsers = pgTable("app_users", {
   addedBy: text("added_by").notNull().default(""),
   lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  /** MRI source code (SRC) for this user's export files; default CC. */
+  src: text("src").notNull().default("CC"),
 });
 
 // ---------- Claude connector (MCP) ----------

@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { exportApprovedCsv, exportOneCsv, exportPreviewCsv } from "@/lib/je/service";
 import { parsePeriodId } from "@/lib/period";
 import { safePid } from "@/lib/ui";
+import { getSrc } from "@/lib/users";
 
 // GET /api/je-export?p=2026-07[&redo=1] — download approved JEs as the MRI
 // upload CSV (JE_Approved_YYYYMM_timestamp.csv) and mark them Exported.
@@ -18,9 +19,12 @@ import { safePid } from "@/lib/ui";
 // X-Export-Count header carries the batch count the CSV body can't, and
 // no-store keeps a cached 200 from standing in for the mutation.
 export async function GET(req: NextRequest) {
-  if (!(await auth())) {
+  const who = await auth();
+  if (!who) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+  // Each user's own MRI source code goes on the files they export.
+  const src = await getSrc(who.email);
   const pid = safePid(req.nextUrl.searchParams.get("p"));
   const p = parsePeriodId(pid);
   const yyyymm = `${p.year}${String(p.month).padStart(2, "0")}`;
@@ -42,7 +46,7 @@ export async function GET(req: NextRequest) {
       target = String(refParam);
     }
     try {
-      const { csv, ref, count } = await exportOneCsv(pid, target);
+      const { csv, ref, count } = await exportOneCsv(pid, target, src);
       return csvResponse(csv, `JE_${ref}_${yyyymm}_${stamp()}.csv`, count);
     } catch (e) {
       return refusal(e instanceof Error ? e.message : String(e));
@@ -52,7 +56,7 @@ export async function GET(req: NextRequest) {
   // preview=1 — the review copy: identical bytes to the real export, but
   // nothing flips to Exported. Read it in Excel first; export when it's right.
   if (req.nextUrl.searchParams.get("preview") === "1") {
-    const { csv, count } = await exportPreviewCsv(pid, entity);
+    const { csv, count } = await exportPreviewCsv(pid, entity, src);
     if (count === 0) {
       return refusal("Nothing is staged — approve & stage an entry first, then pull the review copy.");
     }
@@ -60,7 +64,7 @@ export async function GET(req: NextRequest) {
   }
 
   const redo = req.nextUrl.searchParams.get("redo") === "1";
-  const { csv, count } = await exportApprovedCsv(pid, redo, entity);
+  const { csv, count } = await exportApprovedCsv(pid, redo, entity, src);
   if (count === 0) {
     // Not an error page: the caller renders this sentence on the card.
     return refusal(

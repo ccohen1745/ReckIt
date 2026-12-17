@@ -75,7 +75,10 @@ interface PostedJe {
 }
 
 const fmt = (n: number) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 /** A line that rounds to zero in exported cents — a figure nobody filled in.
  *  The server refuses to approve a batch carrying one; the UI mirrors that. */
@@ -87,7 +90,12 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
   Exported: { label: "Exported", cls: "pill-good" },
 };
 
-const emptyLine = (): Line => ({ account: "", job: "", description: "", amount: 0 });
+const emptyLine = (): Line => ({
+  account: "",
+  job: "",
+  description: "",
+  amount: 0,
+});
 
 function EntityChip({ entity }: { entity: string }) {
   if (!entity) return null;
@@ -110,6 +118,7 @@ export function EntriesClient({
   jobs,
   entities,
   postingStatus,
+  src,
   posted,
 }: {
   pid: string;
@@ -120,6 +129,7 @@ export function EntriesClient({
   jobs: { code: string; name: string }[];
   entities: { code: string; name: string }[];
   postingStatus: PostingRow[];
+  src: string;
   posted: PostedJe[];
 }) {
   const lookup: Lookup = { accounts, jobs, entities };
@@ -143,8 +153,12 @@ export function EntriesClient({
     return qs ? `${pathname}?${qs}` : pathname;
   };
 
-  const drafts = jes.filter((j) => j.status === "Draft").sort((a, b) => a.id - b.id);
-  const staged = jes.filter((j) => j.status === "Approved").sort((a, b) => a.id - b.id);
+  const drafts = jes
+    .filter((j) => j.status === "Draft")
+    .sort((a, b) => a.id - b.id);
+  const staged = jes
+    .filter((j) => j.status === "Approved")
+    .sort((a, b) => a.id - b.id);
   const exported = jes.filter((j) => j.status === "Exported");
   const approvedCount = staged.length;
   const exportedCount = exported.length;
@@ -163,16 +177,22 @@ export function EntriesClient({
   // status badges below) describing the moment before the download.
   const exportCsv = (redo: boolean) =>
     startTransition(async () => {
-      const r = await downloadUploadFile(`/api/je-export?p=${pid}&e=${encodeURIComponent(entity)}${redo ? "&redo=1" : ""}`, {
-        redo,
-      });
+      const r = await downloadUploadFile(
+        `/api/je-export?p=${pid}&e=${encodeURIComponent(entity)}${redo ? "&redo=1" : ""}`,
+        {
+          redo,
+        },
+      );
       setMsg(r.message);
       router.refresh();
     });
 
   const reviewCsv = () =>
     startTransition(async () => {
-      const r = await downloadUploadFile(`/api/je-export?p=${pid}&e=${encodeURIComponent(entity)}&preview=1`, { redo: false });
+      const r = await downloadUploadFile(
+        `/api/je-export?p=${pid}&e=${encodeURIComponent(entity)}&preview=1`,
+        { redo: false },
+      );
       setMsg(
         r.message.startsWith("Nothing")
           ? r.message
@@ -252,7 +272,11 @@ export function EntriesClient({
             <Segmented
               className="w-full [&>a]:flex-1 [&>a]:text-center"
               options={[
-                { href: href({ tab: null, je: null, pl: null }), label: "Batches", on: tab === "batches" },
+                {
+                  href: href({ tab: null, je: null, pl: null }),
+                  label: "Batches",
+                  on: tab === "batches",
+                },
                 {
                   href: href({ tab: "posted", je: null, pl: null }),
                   label: "In MRI GL (read-only)",
@@ -266,36 +290,60 @@ export function EntriesClient({
             <>
               {jes.length === 0 && (
                 <p className="px-[22px] py-3 text-xs text-[var(--faint)]">
-                  No entries for this period yet — book from Cash, copy a past entry, or create one manually.
+                  No entries for this period yet — book from Cash, copy a past
+                  entry, or create one manually.
                 </p>
               )}
-              <BatchGroup title="Drafts · need review" items={drafts} selectedId={selected?.id} href={href} />
-              <BatchGroup title="Staged · in next upload" items={staged} selectedId={selected?.id} href={href} />
+              <BatchGroup
+                title="Drafts · need review"
+                items={drafts}
+                selectedId={selected?.id}
+                href={href}
+              />
+              <BatchGroup
+                title="Staged · in next upload"
+                items={staged}
+                selectedId={selected?.id}
+                href={href}
+              />
               <BatchGroup
                 title="Exported · in upload files"
                 items={exported}
                 selectedId={selected?.id}
                 href={href}
                 posting={postingById}
-                note={postingStatus.length ? `${landed} of ${postingStatus.length} posted` : undefined}
+                note={
+                  postingStatus.length
+                    ? `${landed} of ${postingStatus.length} posted`
+                    : undefined
+                }
               />
             </>
           ) : (
             <>
               <MasterGroup>
                 <span className="flex justify-between">
-                  <span>Entries posted in MRI</span>
-                  <span className="font-mono tracking-normal">{posted.length}</span>
+                  <span>Entries posted in MRI · SRC {src}</span>
+                  <span className="font-mono tracking-normal">
+                    {posted.length}
+                  </span>
                 </span>
               </MasterGroup>
               <p className="px-[22px] pb-2 text-[11px] leading-4 text-[var(--faint)]">
-                Manual journal entries MRI has posted for this entity and month, read from
-                this morning&apos;s GL export (not made in ReckIt). Whoever
-                uploaded them to MRI (another app or a person), they are MRI&apos;s posted
-                entries. Use one as a template for a new booking.
+                Journal entries MRI has posted under your SRC ({src}) for this
+                entity and month, read from this morning&apos;s GL export (not
+                made in ReckIt). Change your SRC in{" "}
+                <a className="underline" href="/account">
+                  your profile
+                </a>
+                . Whoever uploaded them to MRI (another app or a person), they
+                are MRI&apos;s posted entries. Use one as a template for a new
+                booking.
               </p>
               {posted.length === 0 && (
-                <p className="px-[22px] py-3 text-xs text-[var(--faint)]">Nothing posted in this period yet.</p>
+                <p className="px-[22px] py-3 text-xs text-[var(--faint)]">
+                  Nothing posted in this period yet.
+                </p>
               )}
               {posted.map((p) => (
                 <MasterLink
@@ -304,11 +352,17 @@ export function EntriesClient({
                   selected={selectedPosted?.ref === p.ref}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold">{p.ref}</span>
-                    <span className="ml-auto font-mono text-[11px] text-[var(--secondary)]">{fmt(p.total)}</span>
+                    <span className="font-mono text-xs font-semibold">
+                      {p.ref}
+                    </span>
+                    <span className="ml-auto font-mono text-[11px] text-[var(--secondary)]">
+                      {fmt(p.total)}
+                    </span>
                   </div>
                   <div className="mt-0.5 flex gap-2 text-[11px] text-[var(--faint)]">
-                    <span className="flex-1 truncate">{p.lines[0]?.description}</span>
+                    <span className="flex-1 truncate">
+                      {p.lines[0]?.description}
+                    </span>
                     <span>{p.date}</span>
                   </div>
                 </MasterLink>
@@ -320,13 +374,19 @@ export function EntriesClient({
         <DetailPane>
           <div className="flex max-w-[1080px] flex-col gap-4">
             {msg && (
-              <p className="rounded-lg bg-[var(--line-row)] px-3 py-2 text-xs text-[var(--secondary)]">{msg}</p>
+              <p className="rounded-lg bg-[var(--line-row)] px-3 py-2 text-xs text-[var(--secondary)]">
+                {msg}
+              </p>
             )}
             {creating ? (
               <JeEditor
                 key="new"
                 title="New entry"
-                initial={{ memo: "", entity, lines: [emptyLine(), emptyLine()] }}
+                initial={{
+                  memo: "",
+                  entity,
+                  lines: [emptyLine(), emptyLine()],
+                }}
                 lookup={lookup}
                 onCancel={() => setCreating(false)}
                 onSave={async (memo, lines, entity) => {
@@ -354,7 +414,10 @@ export function EntriesClient({
                 onDone={() => router.refresh()}
               />
             ) : (
-              <Empty>No entries for this period yet — book from Cash, copy a past entry, or create one manually.</Empty>
+              <Empty>
+                No entries for this period yet — book from Cash, copy a past
+                entry, or create one manually.
+              </Empty>
             )}
           </div>
         </DetailPane>
@@ -384,11 +447,15 @@ function BatchGroup({
       <MasterGroup>
         <span className="flex justify-between">
           <span>{title}</span>
-          <span className="font-mono tracking-normal">{note ?? items.length}</span>
+          <span className="font-mono tracking-normal">
+            {note ?? items.length}
+          </span>
         </span>
       </MasterGroup>
       {items.map((j) => {
-        const debits = j.lines.filter((l) => l.amount > 0).reduce((s, l) => s + l.amount, 0);
+        const debits = j.lines
+          .filter((l) => l.amount > 0)
+          .reduce((s, l) => s + l.amount, 0);
         const net = j.lines.reduce((s, l) => s + l.amount, 0);
         let flag = "";
         let flagFg = "var(--warn)";
@@ -410,11 +477,17 @@ function BatchGroup({
           }
         }
         return (
-          <MasterLink key={j.id} href={href({ tab: null, je: String(j.id) })} selected={selectedId === j.id}>
+          <MasterLink
+            key={j.id}
+            href={href({ tab: null, je: String(j.id) })}
+            selected={selectedId === j.id}
+          >
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-semibold">{j.ref}</span>
               <EntityChip entity={j.entity} />
-              <span className="ml-auto font-mono text-[11px] text-[var(--secondary)]">{fmt(debits)}</span>
+              <span className="ml-auto font-mono text-[11px] text-[var(--secondary)]">
+                {fmt(debits)}
+              </span>
             </div>
             <div className="mt-0.5 flex gap-2 text-[11px] text-[var(--faint)]">
               <span className="flex-1 truncate">{j.memo}</span>
@@ -442,19 +515,28 @@ function JeDetail({
   const [err, setErr] = useState("");
   const [pending, startTransition] = useTransition();
 
-  const debits = je.lines.filter((l) => l.amount > 0).reduce((s, l) => s + l.amount, 0);
-  const credits = je.lines.filter((l) => l.amount < 0).reduce((s, l) => s - l.amount, 0);
+  const debits = je.lines
+    .filter((l) => l.amount > 0)
+    .reduce((s, l) => s + l.amount, 0);
+  const credits = je.lines
+    .filter((l) => l.amount < 0)
+    .reduce((s, l) => s - l.amount, 0);
   const net = je.lines.reduce((s, l) => s + l.amount, 0);
   const balanced = Math.abs(net) < 0.005;
   const hasZero = je.lines.some(isZero);
   const st = STATUS_LABEL[je.status] ?? { label: je.status, cls: "pill-muted" };
-  const acctName = (a: string) => lookup.accounts.find((x) => x.account === a)?.name ?? "";
+  const acctName = (a: string) =>
+    lookup.accounts.find((x) => x.account === a)?.name ?? "";
 
   if (editing) {
     return (
       <JeEditor
         title={`Edit ${je.ref}`}
-        initial={{ memo: je.memo, entity: je.entity, lines: je.lines.length ? je.lines : [emptyLine()] }}
+        initial={{
+          memo: je.memo,
+          entity: je.entity,
+          lines: je.lines.length ? je.lines : [emptyLine()],
+        }}
         lookup={lookup}
         onCancel={() => setEditing(false)}
         onSave={async (memo, lines, entity) => {
@@ -494,13 +576,14 @@ function JeDetail({
       }
     });
 
-  const foot = hasZero && je.status === "Draft"
-    ? "Some amounts are still zero — fill them from the trackers. A batch with a zero line can't be approved."
-    : je.status === "Draft"
-      ? "Approving stages this batch for the single upload file. MRI books it only when you upload that file."
-      : je.status === "Approved"
-        ? "Staged is not posted: until the file is exported, a batch can still be pulled back out."
-        : "The UL CSV carries the app's own REFs, so the next GL export is the receipt.";
+  const foot =
+    hasZero && je.status === "Draft"
+      ? "Some amounts are still zero — fill them from the trackers. A batch with a zero line can't be approved."
+      : je.status === "Draft"
+        ? "Approving stages this batch for the single upload file. MRI books it only when you upload that file."
+        : je.status === "Approved"
+          ? "Staged is not posted: until the file is exported, a batch can still be pulled back out."
+          : "The UL CSV carries the app's own REFs, so the next GL export is the receipt.";
 
   return (
     <>
@@ -510,12 +593,17 @@ function JeDetail({
             <span className={`pill ${st.cls}`}>{st.label}</span>
             <EntityChip entity={je.entity} />
             {je.entryDate && (
-              <span className="text-xs text-[var(--faint)]" title="Entry date (drives the UL PERIOD column)">
+              <span
+                className="text-xs text-[var(--faint)]"
+                title="Entry date (drives the UL PERIOD column)"
+              >
                 Entry date {je.entryDate}
               </span>
             )}
           </div>
-          <h2 className="m-0 mt-1.5 font-mono text-2xl font-semibold tracking-[-0.01em]">{je.ref}</h2>
+          <h2 className="m-0 mt-1.5 font-mono text-2xl font-semibold tracking-[-0.01em]">
+            {je.ref}
+          </h2>
           <div className="mt-0.5 text-sm text-[var(--muted)]">{je.memo}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -530,14 +618,22 @@ function JeDetail({
               >
                 {pending ? "…" : "Delete"}
               </button>
-              <button type="button" className="btn" onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setEditing(true)}
+              >
                 Edit
               </button>
               <button
                 type="button"
                 className="btn-primary"
                 disabled={pending || hasZero}
-                title={hasZero ? "A zero-amount line blocks approval — fill the figures first" : undefined}
+                title={
+                  hasZero
+                    ? "A zero-amount line blocks approval — fill the figures first"
+                    : undefined
+                }
                 onClick={() => setStatus("Approved")}
               >
                 {pending ? "Staging…" : "Approve & stage"}
@@ -566,17 +662,22 @@ function JeDetail({
                   </span>
                 ) : posting.matches ? (
                   <span className="pill pill-good rounded-md text-xs">
-                    Posted ✓ · {posting.lines}/{posting.draftedLines} lines · {fmt(posting.debit)}
+                    Posted ✓ · {posting.lines}/{posting.draftedLines} lines ·{" "}
+                    {fmt(posting.debit)}
                   </span>
                 ) : (
                   <span
                     className="pill pill-bad rounded-md text-xs"
                     title={`Posted ${posting.lines} lines / ${fmt(posting.debit)} vs drafted ${posting.draftedLines} lines / ${fmt(posting.draftedDebit)}`}
                   >
-                    Differs — check ({posting.lines}/{posting.draftedLines} lines)
+                    Differs — check ({posting.lines}/{posting.draftedLines}{" "}
+                    lines)
                   </span>
                 ))}
-              <Link href={`/search?q=${encodeURIComponent(je.ref)}`} className="text-[13px]">
+              <Link
+                href={`/search?q=${encodeURIComponent(je.ref)}`}
+                className="text-[13px]"
+              >
                 View in GL
               </Link>
               {posting && !posting.posted && (
@@ -607,7 +708,8 @@ function JeDetail({
               <th className="w-[200px]">Name</th>
               <th className="w-[84px]">Job</th>
               <th>
-                Description <span className="text-[var(--disabled)]">(50 max)</span>
+                Description{" "}
+                <span className="text-[var(--disabled)]">(50 max)</span>
               </th>
               <th className="num w-[130px]">Debit</th>
               <th className="num w-[130px]">Credit</th>
@@ -617,19 +719,31 @@ function JeDetail({
             {je.lines.map((l, i) => {
               const zero = je.status === "Draft" && isZero(l);
               return (
-                <tr key={i} style={zero ? { background: "var(--warn-bg)" } : undefined}>
+                <tr
+                  key={i}
+                  style={zero ? { background: "var(--warn-bg)" } : undefined}
+                >
                   <td className="font-mono text-xs">{l.account}</td>
-                  <td className="text-xs text-[var(--secondary)]">{acctName(l.account)}</td>
+                  <td className="text-xs text-[var(--secondary)]">
+                    {acctName(l.account)}
+                  </td>
                   <td className="font-mono text-xs">{l.job}</td>
                   <td className="text-[var(--secondary)]">{l.description}</td>
-                  <td className="num">{l.amount > 0 ? fmt(l.amount) : zero ? "0.00" : ""}</td>
+                  <td className="num">
+                    {l.amount > 0 ? fmt(l.amount) : zero ? "0.00" : ""}
+                  </td>
                   <td className="num">{l.amount < 0 ? fmt(-l.amount) : ""}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <BalanceFooter debits={debits} credits={credits} net={net} balanced={balanced} />
+        <BalanceFooter
+          debits={debits}
+          credits={credits}
+          net={net}
+          balanced={balanced}
+        />
       </div>
       <p className="m-0 text-xs text-[var(--faint)]">{foot}</p>
     </>
@@ -690,11 +804,17 @@ function JeEditor({
   title: string;
   initial: { memo: string; entity: string; lines: Line[] };
   lookup: Lookup;
-  onSave: (memo: string, lines: Line[], entity: string) => Promise<{ ok: boolean; message?: string }>;
+  onSave: (
+    memo: string,
+    lines: Line[],
+    entity: string,
+  ) => Promise<{ ok: boolean; message?: string }>;
   onCancel: () => void;
 }) {
   const [memo, setMemo] = useState(initial.memo);
-  const [entity, setEntity] = useState(initial.entity || (lookup.entities[0]?.code ?? ""));
+  const [entity, setEntity] = useState(
+    initial.entity || (lookup.entities[0]?.code ?? ""),
+  );
   const [err, setErr] = useState("");
   const [saving, startTransition] = useTransition();
   const [lines, setLines] = useState<EditLine[]>(
@@ -716,7 +836,9 @@ function JeEditor({
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const acctName = (account: string) =>
-    account ? (lookup.accounts.find((a) => a.account === account)?.name ?? "") : "";
+    account
+      ? (lookup.accounts.find((a) => a.account === account)?.name ?? "")
+      : "";
   const jobName = (code: string) =>
     code ? (lookup.jobs.find((j) => j.code === code)?.name ?? "") : "";
 
@@ -741,7 +863,8 @@ function JeEditor({
       }
     });
 
-  const cell = "input-cell w-full rounded px-1.5 py-1 outline-none focus:ring-1 focus:ring-[var(--navy)]";
+  const cell =
+    "input-cell w-full rounded px-1.5 py-1 outline-none focus:ring-1 focus:ring-[var(--navy)]";
 
   return (
     <>
@@ -773,10 +896,20 @@ function JeEditor({
         </label>
         <div className="flex items-center gap-2">
           {err && <span className="text-xs text-[var(--bad)]">{err}</span>}
-          <button type="button" className="btn" onClick={onCancel} disabled={saving}>
+          <button
+            type="button"
+            className="btn"
+            onClick={onCancel}
+            disabled={saving}
+          >
             Cancel
           </button>
-          <button type="button" className="btn-primary" onClick={save} disabled={saving}>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={save}
+            disabled={saving}
+          >
             {saving ? "Saving…" : "Save draft"}
           </button>
         </div>
@@ -806,7 +939,8 @@ function JeEditor({
               <th className="w-[180px]">Name</th>
               <th className="w-[100px]">Job</th>
               <th>
-                Description <span className="text-[var(--disabled)]">(50 max)</span>
+                Description{" "}
+                <span className="text-[var(--disabled)]">(50 max)</span>
               </th>
               <th className="num w-[130px]">Debit</th>
               <th className="num w-[130px]">Credit</th>
@@ -830,7 +964,9 @@ function JeEditor({
                   </td>
                   <td
                     className={`text-xs ${name ? "text-[var(--secondary)]" : "text-[var(--disabled)]"}`}
-                    title={name || (l.account ? "(not found in the ledger)" : "")}
+                    title={
+                      name || (l.account ? "(not found in the ledger)" : "")
+                    }
                   >
                     {name || (l.account ? "(not found)" : "")}
                   </td>
@@ -844,7 +980,9 @@ function JeEditor({
                       className={`${cell} font-mono text-xs`}
                     />
                     {jobName(l.job) && (
-                      <div className="truncate px-1.5 text-[10px] text-[var(--faint)]">{jobName(l.job)}</div>
+                      <div className="truncate px-1.5 text-[10px] text-[var(--faint)]">
+                        {jobName(l.job)}
+                      </div>
                     )}
                   </td>
                   <td>
@@ -852,7 +990,9 @@ function JeEditor({
                       <input
                         value={l.description}
                         maxLength={50}
-                        onChange={(e) => set(i, { description: e.target.value.slice(0, 50) })}
+                        onChange={(e) =>
+                          set(i, { description: e.target.value.slice(0, 50) })
+                        }
                         placeholder="description"
                         title={
                           overLimit
@@ -897,7 +1037,9 @@ function JeEditor({
                   <td>
                     <button
                       type="button"
-                      onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+                      onClick={() =>
+                        setLines((ls) => ls.filter((_, j) => j !== i))
+                      }
                       className="px-1 text-xs text-[var(--faint)] hover:text-[var(--bad)]"
                       title="Remove line"
                     >
@@ -909,11 +1051,19 @@ function JeEditor({
             })}
           </tbody>
         </table>
-        <BalanceFooter debits={debits} credits={credits} net={net} balanced={balanced}>
+        <BalanceFooter
+          debits={debits}
+          credits={credits}
+          net={net}
+          balanced={balanced}
+        >
           <button
             type="button"
             onClick={() =>
-              setLines((ls) => [...ls, { account: "", job: "", description: "", drStr: "", crStr: "" }])
+              setLines((ls) => [
+                ...ls,
+                { account: "", job: "", description: "", drStr: "", crStr: "" },
+              ])
             }
             className="cursor-pointer text-[var(--navy)] hover:underline"
           >
@@ -930,21 +1080,35 @@ function PostedDetail({ p, lookup }: { p: PostedJe; lookup: Lookup }) {
   const debits = p.lines.reduce((s, l) => s + l.debit, 0);
   const credits = p.lines.reduce((s, l) => s + l.credit, 0);
   const net = debits - credits;
-  const acctName = (a: string) => lookup.accounts.find((x) => x.account === a)?.name ?? "";
+  const acctName = (a: string) =>
+    lookup.accounts.find((x) => x.account === a)?.name ?? "";
   return (
     <>
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="pill pill-muted">Posted in MRI</span>
-            {p.date && <span className="text-xs text-[var(--faint)]">Entry date {p.date}</span>}
+            {p.date && (
+              <span className="text-xs text-[var(--faint)]">
+                Entry date {p.date}
+              </span>
+            )}
           </div>
-          <h2 className="m-0 mt-1.5 font-mono text-2xl font-semibold tracking-[-0.01em]">{p.ref}</h2>
-          <div className="mt-0.5 text-sm text-[var(--muted)]">{p.lines[0]?.description}</div>
+          <h2 className="m-0 mt-1.5 font-mono text-2xl font-semibold tracking-[-0.01em]">
+            {p.ref}
+          </h2>
+          <div className="mt-0.5 text-sm text-[var(--muted)]">
+            {p.lines[0]?.description}
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="pill pill-muted rounded-md text-xs">From the daily GL</span>
-          <Link href={`/search?q=${encodeURIComponent(p.ref)}`} className="text-[13px]">
+          <span className="pill pill-muted rounded-md text-xs">
+            From the daily GL
+          </span>
+          <Link
+            href={`/search?q=${encodeURIComponent(p.ref)}`}
+            className="text-[13px]"
+          >
             View in GL
           </Link>
         </div>
@@ -965,7 +1129,9 @@ function PostedDetail({ p, lookup }: { p: PostedJe; lookup: Lookup }) {
             {p.lines.map((l, i) => (
               <tr key={i}>
                 <td className="font-mono text-xs">{l.account}</td>
-                <td className="text-xs text-[var(--secondary)]">{acctName(l.account)}</td>
+                <td className="text-xs text-[var(--secondary)]">
+                  {acctName(l.account)}
+                </td>
                 <td className="font-mono text-xs">{l.job}</td>
                 <td className="text-[var(--secondary)]">{l.description}</td>
                 <td className="num">{l.debit ? fmt(l.debit) : ""}</td>
@@ -974,10 +1140,16 @@ function PostedDetail({ p, lookup }: { p: PostedJe; lookup: Lookup }) {
             ))}
           </tbody>
         </table>
-        <BalanceFooter debits={debits} credits={credits} net={net} balanced={Math.abs(net) < 0.005} />
+        <BalanceFooter
+          debits={debits}
+          credits={credits}
+          net={net}
+          balanced={Math.abs(net) < 0.005}
+        />
       </div>
       <p className="m-0 text-xs text-[var(--faint)]">
-        Manual JEs (Src CC) already posted in MRI this period — from the daily GL.
+        Manual JEs (Src CC) already posted in MRI this period — from the daily
+        GL.
       </p>
     </>
   );

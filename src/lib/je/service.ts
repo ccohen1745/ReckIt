@@ -215,10 +215,11 @@ export async function deleteJe(jeId: number): Promise<void> {
 export async function exportPreviewCsv(
   pid: string,
   entity?: string,
+  src = "CC",
 ): Promise<{ csv: string; count: number }> {
   const jes = await listJes(pid, entity);
   const approved = jes.filter((j) => j.status === "Approved");
-  return { csv: renderUploadCsv(approved, parsePeriodId(pid)), count: approved.length };
+  return { csv: renderUploadCsv(approved, parsePeriodId(pid), src), count: approved.length };
 }
 
 /**
@@ -290,7 +291,7 @@ const CSV_HEADER =
  *  JE_Approved shows PERIOD 202608 / 8/1 rows inside the July close), and the
  *  odd batch books to a different entity. Descriptions are capped at MRI's 50
  *  characters, same as the workbook macros. */
-function renderUploadCsv(jes: Je[], p: Period): string {
+function renderUploadCsv(jes: Je[], p: Period, src = "CC"): string {
   const fallbackEnd = periodEnd(p);
   const rows: string[] = [CSV_HEADER];
   const q = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -310,7 +311,7 @@ function renderUploadCsv(jes: Je[], p: Period): string {
         [
           periodStr,
           je.ref,
-          "CC",
+          src,
           "@",
           String(i + 1),
           je.entity || DEFAULT_ENTITY,
@@ -339,13 +340,14 @@ export async function exportApprovedCsv(
   pid: string,
   redo = false,
   entity?: string,
+  src = "CC",
 ): Promise<{ csv: string; count: number }> {
   const db = await getDb();
   const jes = await listJes(pid, entity);
   const approved = jes.filter(
     (j) => j.status === "Approved" || (redo && j.status === "Exported"),
   );
-  const csv = renderUploadCsv(approved, parsePeriodId(pid));
+  const csv = renderUploadCsv(approved, parsePeriodId(pid), src);
 
   const newlyExported = approved.filter((j) => j.status === "Approved");
   if (newlyExported.length) {
@@ -368,6 +370,7 @@ export async function exportApprovedCsv(
 export async function exportOneCsv(
   pid: string,
   target: number | string,
+  src = "CC",
 ): Promise<{ csv: string; count: number; ref: string }> {
   const db = await getDb();
   const jes = await listJes(pid);
@@ -381,7 +384,7 @@ export async function exportOneCsv(
   }
   if (!je.lines.length) throw new Error(`Batch ${je.ref} has no lines.`);
 
-  const csv = renderUploadCsv([je], parsePeriodId(pid));
+  const csv = renderUploadCsv([je], parsePeriodId(pid), src);
   if (je.status === "Approved") {
     await db
       .update(journalEntries)

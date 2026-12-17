@@ -85,16 +85,16 @@ export interface PostedJe {
   total: number; // sum of debits
 }
 
-export async function postedJeLog(pid: string, entity = DEFAULT_ENTITY): Promise<PostedJe[]> {
-  return stamped(`jelog|${entity}`, pid, () => postedJeLogImpl(pid, entity), ["gl"]);
+export async function postedJeLog(pid: string, entity = DEFAULT_ENTITY, src = "CC"): Promise<PostedJe[]> {
+  return stamped(`jelog|${entity}|${src}`, pid, () => postedJeLogImpl(pid, entity, src), ["gl"]);
 }
-async function postedJeLogImpl(pid: string, entity: string): Promise<PostedJe[]> {
+async function postedJeLogImpl(pid: string, entity: string, src: string): Promise<PostedJe[]> {
   const db = await getDb();
   const mp = mriPeriod(parsePeriodId(pid));
   const res = (await db.execute(sql`
     SELECT account, mri_period, entry_date, src, ref, job, description, debit, credit
     FROM gl_entries
-    WHERE entity = ${entity} AND mri_period = ${mp} AND src = ${process.env.GL_MANUAL_SRC ?? "CC"}
+    WHERE entity = ${entity} AND mri_period = ${mp} AND src = ${src}
     ORDER BY ref, seq
   `)) as unknown as { rows?: Record<string, unknown>[] };
   const list = (Array.isArray(res) ? res : (res.rows ?? [])) as Record<string, unknown>[];

@@ -3,6 +3,8 @@ import { listGlAccounts, listJobCodes } from "@/lib/plaid";
 import { postedJeLog } from "@/lib/statements";
 import { refsPosted } from "@/lib/gl-search";
 import { resolveEntity } from "@/lib/entity-service";
+import { sessionEmail } from "@/auth";
+import { getSrc } from "@/lib/users";
 import { resolvePeriod } from "@/lib/ui";
 import { EntriesClient } from "./client";
 
@@ -16,9 +18,10 @@ export default async function EntriesPage({
   const sp = await searchParams;
   const { pid } = resolvePeriod(sp);
   const { entity, entities } = await resolveEntity(sp.e);
+  const src = await getSrc(await sessionEmail().catch(() => null));
   const [jes, posted, glAccounts, jobs] = await Promise.all([
     listJes(pid, entity || undefined),
-    entity ? postedJeLog(pid, entity) : Promise.resolve([]),
+    entity ? postedJeLog(pid, entity, src) : Promise.resolve([]),
     listGlAccounts(),
     listJobCodes(),
   ]);
@@ -26,7 +29,9 @@ export default async function EntriesPage({
   // Close the upload loop: the upload CSV carries the app's own REFs, so once
   // MRI has posted a batch the same REF turns up in the next GL export.
   const exported = jes.filter((j) => j.status === "Exported");
-  const landed = await refsPosted(exported.map((j) => ({ ref: j.ref, entity: j.entity })));
+  const landed = await refsPosted(
+    exported.map((j) => ({ ref: j.ref, entity: j.entity })),
+  );
   const postingStatus = exported.map((j) => {
     const g = landed.get(j.ref.toUpperCase());
     const drafted = j.lines.reduce((s, l) => s + Math.max(l.amount, 0), 0);
@@ -40,7 +45,10 @@ export default async function EntriesPage({
       debit: g?.debit ?? 0,
       draftedDebit: drafted,
       periods: g?.periods ?? [],
-      matches: Boolean(g) && g!.lines === j.lines.length && Math.abs(g!.debit - drafted) < 0.005,
+      matches:
+        Boolean(g) &&
+        g!.lines === j.lines.length &&
+        Math.abs(g!.debit - drafted) < 0.005,
     };
   });
 
@@ -54,13 +62,16 @@ export default async function EntriesPage({
       jobs={jobs}
       entities={entities.map((e) => ({ code: e.code, name: e.name || e.code }))}
       postingStatus={postingStatus}
+      src={src}
       jes={jes.map((j) => ({
         id: j.id,
         ref: j.ref,
         status: j.status,
         entity: j.entity,
         // UTC, matching the CSV renderer.
-        entryDate: j.entryDate ? j.entryDate.toLocaleDateString("en-US", { timeZone: "UTC" }) : "",
+        entryDate: j.entryDate
+          ? j.entryDate.toLocaleDateString("en-US", { timeZone: "UTC" })
+          : "",
         memo: j.memo,
         lines: j.lines.map((l) => ({
           account: l.account,

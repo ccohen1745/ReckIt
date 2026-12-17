@@ -14,19 +14,34 @@ function connectorUrl(): string | null {
 }
 
 const when = (d: Date | null) =>
-  d ? d.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }) : "—";
+  d
+    ? d.toLocaleString("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "America/New_York",
+      })
+    : "—";
 
 /** Settings card: the connector address, how to add it in Claude, and the
  *  live connections — your own, or everyone's for an admin — with Revoke. */
-export async function ClaudeConnectorCard({ email, admin }: { email: string | null; admin: boolean }) {
+export async function ClaudeConnectorCard({
+  email,
+  admin,
+}: {
+  email: string | null;
+  admin: boolean;
+}) {
   const url = connectorUrl();
-  const rows = await listConnections(admin ? undefined : (email ?? "")).catch(() => []);
+  const rows = await listConnections(admin ? undefined : (email ?? "")).catch(
+    () => [],
+  );
   return (
     <Card title="Claude connector">
       <div className="p-4 text-sm">
         <p className="text-[var(--secondary)]">
-          Use {BRAND.name} from Claude: ask about trial balances and the GL, review bank transactions and draft
-          their bookings. Claude acts as the person who connects it, with the same access, and can only draft —
+          Use {BRAND.name} from Claude: ask about trial balances and the GL,
+          review bank transactions and draft their bookings. Claude acts as the
+          person who connects it, with the same access, and can only draft —
           approving and exporting stay in {BRAND.name}.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -37,13 +52,14 @@ export async function ClaudeConnectorCard({ email, admin }: { email: string | nu
             </code>
           ) : (
             <span className="rounded-md bg-[var(--warn-bg)] px-2 py-1 text-xs text-[var(--warn)]">
-              Set APP_BASE_URL to show it (your {BRAND.name} address + {MCP_PATH}).
+              Set APP_BASE_URL to show it (your {BRAND.name} address +{" "}
+              {MCP_PATH}).
             </span>
           )}
         </div>
         <p className="mt-2 text-xs text-[var(--faint)]">
-          In Claude: Settings → Connectors → Add custom connector, paste the URL, then sign in to {BRAND.name} and
-          click Allow.
+          In Claude: Settings → Connectors → Add custom connector, paste the
+          URL, then sign in to {BRAND.name} and click Allow.
         </p>
 
         <div className="mt-4">
