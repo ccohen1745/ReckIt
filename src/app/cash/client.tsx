@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { EntityInfo } from "@/lib/entities";
 import {
   DetailPane,
@@ -17,10 +17,21 @@ import {
   Stats,
   Workbench,
 } from "../ui/shell";
-import type { BookSuggestion, CashFeed, CashStatus, CashTxnRow } from "@/lib/plaid";
+import type {
+  BookSuggestion,
+  CashAccountRow,
+  CashFeed,
+  CashStatus,
+  CashTxnRow,
+  GlAccountRow,
+  MappingSuggestion,
+} from "@/lib/plaid";
+import { EntityCombo, SearchCombo, type ComboOption } from "../search-combo";
 import {
   actionBookDetailed,
+  actionMapAccounts,
   actionMarkBooked,
+  actionSuggestMappings,
   actionSuggest,
   actionRemovePlaidItem,
   actionSyncTransactions,
@@ -126,33 +137,50 @@ declare global {
     Plaid?: {
       create(opts: {
         token: string;
-        onSuccess: (publicToken: string, metadata: { institution?: { name?: string } }) => void;
+        onSuccess: (
+          publicToken: string,
+          metadata: { institution?: { name?: string }; accounts?: { id?: string }[] },
+        ) => void;
         onExit?: () => void;
       }): { open: () => void };
     };
   }
 }
 
-/** Narrow the feed to one entity's bank accounts (plus unassigned ones, so a
- *  newly connected account can be given an entity) and recount. */
+/** Still needs a decision: no entity, or no GL cash account. Hidden
+ *  accounts were decided ("not ours"), so they never count. */
+const needsMap = (a: CashAccountRow) => !a.ignored && (!a.entity || !a.glAccount);
+
+/** Narrow the feed's account list to one entity's bank accounts. The
+ *  transactions (and counts) already arrive scoped — the server filters them.
+ *  Accounts with no entity yet are NOT mixed in — they live in the
+ *  "Unmapped accounts" banner, visible from every entity. */
 function scopeFeed(feed: CashFeed, entity: string): CashFeed {
   if (!entity) return feed;
-  const accounts = feed.accounts.filter((a) => a.entity === entity || !a.entity);
-  const ids = new Set(accounts.map((a) => a.accountId));
-  const txns = feed.txns.filter((t) => ids.has(t.accountId));
-  const counts = { booked: 0, cleared: 0, drafted: 0, open: 0, unmapped: 0 };
-  for (const t of txns) counts[t.status]++;
-  return { ...feed, accounts, txns, counts };
+  return { ...feed, accounts: feed.accounts.filter((a) => a.entity === entity) };
 }
+
+/** GL accounts as picker options: the entity's cash accounts (10xx/11xx)
+ *  first, then everything else it carries. */
+function glOptions(rows: GlAccountRow[]): ComboOption[] {
+  const cash = rows.filter((g) => g.cash);
+  const other = rows.filter((g) => !g.cash);
+  return [
+    ...cash.map((g) => ({ value: g.account, code: g.account, label: g.name, section: `Cash accounts (${cash.length})` })),
+    ...other.map((g) => ({ value: g.account, code: g.account, label: g.name, section: `Other accounts (${other.length})` })),
+  ];
+}
+
+type SaveField = "glAccount" | "offsetAccount" | "ignored" | "entity" | "nickname";
 
 export function CashClient({
   feed: all,
-  entity,
+  entity: sidebarEntity,
   entities,
 }: {
   feed: CashFeed;
-  /** The sidebar's entity: only its bank accounts (plus any not yet
-   *  assigned to an entity) and their transactions are shown. */
+  /** The sidebar's entity: only bank accounts mapped to it, and their
+   *  transactions, are shown — unless ?scope=all asks for every entity. */
   entity: string;
   entities: EntityInfo[];
 }) {
@@ -160,30 +188,63 @@ export function CashClient({
   const ENTITY_LABEL: Record<string, string> = Object.fromEntries(
     entities.map((e) => [e.code, e.name]),
   );
-  const feed = scopeFeed(all, entity);
   const router = useRouter();
+  const sp = useSearchParams();
+  const allScope = sp.get("scope") === "all";
+  const entity = allScope ? "" : sidebarEntity;
+  const feed = scopeFeed(all, entity);
   const [msg, setMsg] = useState("");
   const [busy, startTransition] = useTransition();
   const [connecting, setConnecting] = useState(false);
-  const sp = useSearchParams();
 
   const [showHidden, setShowHidden] = useState(false);
+  const [onlyUnmapped, setOnlyUnmapped] = useState(false);
+
+  // Every entity's GL accounts, grouped once — the pickers are scoped to
+  // the bank account's OWN entity (offering L0605 accounts for an L2031
+  // bank account is how a mis-booking starts).
+  const glByEntity = useMemo(() => {
+    const m = new Map<string, GlAccountRow[]>();
+    for (const g of all.glAccounts) {
+      if (!m.has(g.entity)) m.set(g.entity, []);
+      m.get(g.entity)!.push(g);
+    }
+    return m;
+  }, [all.glAccounts]);
+  const glOptsByEntity = useMemo(
+    () => new Map([...glByEntity.entries()].map(([e, rows]) => [e, glOptions(rows)])),
+    [glByEntity],
+  );
+  const glOptsFor = (e: string): ComboOption[] => glOptsByEntity.get(e) ?? [];
 
   // Hidden accounts are OUT of sight, not just greyed: no master entry, no
   // transactions (the feed already drops them), and folded away in mapping.
   const visible = feed.accounts.filter((a) => !a.ignored);
   const hidden = feed.accounts.filter((a) => a.ignored);
-  const mappingRows = showHidden ? [...visible, ...hidden] : visible;
+  // What still needs mapping, as this view sees it: accounts with no entity
+  // (from any view — they belong to nobody yet) plus this entity's own
+  // accounts that still lack a GL cash account.
+  const unmappedAll = all.accounts.filter(
+    (a) => needsMap(a) && (allScope || !entity || !a.entity || a.entity === entity),
+  );
+  const noEntity = unmappedAll.filter((a) => !a.entity);
+  const mappedVisible = visible.filter((a) => !needsMap(a));
+  const unmappedVisible = visible.filter(needsMap);
+  const mappingRowsAll = showHidden ? [...visible, ...hidden] : visible;
+  const mappingRows = onlyUnmapped ? mappingRowsAll.filter(needsMap) : mappingRowsAll;
 
   // Selection is URL state. ?acct= scopes the list to one bank account
   // (absent or unknown = all of them) and ?only=open is the "needs booking"
-  // toggle. ?p= / ?e= ride along untouched. Thirteen accounts across two
-  // banks is a lot of feed to read when the question is "what moved through
-  // operating this week".
-  const acctParam = sp.get("acct") ?? "";
-  const selected = visible.find((a) => a.accountId === acctParam) ?? null;
-  const acctFilter = selected?.accountId ?? "";
-  const onlyOpen = sp.get("only") === "open";
+  // toggle. ?map=1 opens the mapping panel; ?scope=all shows every entity.
+  // ?p= / ?e= ride along untouched.
+  // Transaction filters — all URL state, all applied on the server, so they
+  // survive Load more, refresh and a shared link.
+  const acctIds = (sp.get("acct") ?? "").split(",").filter(Boolean);
+  const selected = acctIds.length === 1 ? (visible.find((a) => a.accountId === acctIds[0]) ?? null) : null;
+  const statusParam = sp.get("status") ?? (sp.get("only") === "open" ? "tobook" : "");
+  const anyFilter =
+    acctIds.length > 0 || !!sp.get("q") || !!sp.get("min") || !!sp.get("max") || !!statusParam;
+  const panelOpen = sp.get("map") === "1";
   const hrefWith = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(patch)) {
@@ -194,27 +255,74 @@ export function CashClient({
     return q ? `?${q}` : "?";
   };
 
-  const rows = feed.txns.filter(
-    (t) =>
-      (!onlyOpen || (t.status !== "booked" && t.status !== "cleared")) &&
-      (!acctFilter || t.accountId === acctFilter),
+  // The mapping panel's rows: a snapshot of ids taken when it opened (so a
+  // row doesn't vanish the moment it is mapped — you see it turn green),
+  // or, after a bank login, exactly that login's accounts.
+  const [panel, setPanel] = useState<{ ids: string[]; before: string[] | null; title: string } | null>(() =>
+    // Opened by URL (a reload, a shared link): snapshot what is unmapped now.
+    panelOpen ? { ids: unmappedAll.map((a) => a.accountId), before: null, title: "" } : null,
   );
+  const panelAccounts: CashAccountRow[] = (() => {
+    if (!panelOpen) return [];
+    if (!panel) return unmappedAll;
+    if (panel.ids.length || !panel.before) {
+      const want = new Set(panel.ids);
+      return all.accounts.filter((a) => want.has(a.accountId));
+    }
+    // Link gave no account ids — the login's accounts are the ones that
+    // weren't here before it.
+    const before = new Set(panel.before);
+    return all.accounts.filter((a) => !before.has(a.accountId));
+  })();
+  const openPanel = (ids: string[] | null, title = "") => {
+    setPanel({ ids: ids ?? unmappedAll.map((a) => a.accountId), before: null, title });
+    router.push(hrefWith({ map: "1" }), { scroll: false });
+  };
+  const closePanel = () => {
+    setPanel(null);
+    router.push(hrefWith({ map: null }), { scroll: false });
+  };
+
+  const rows = feed.txns;
+  // "Load more": how far back the bank's stored history goes for the
+  // accounts in view — past that, another 30 days would show nothing new.
+  const inView = acctIds.length ? visible.filter((a) => acctIds.includes(a.accountId)) : visible;
+  const starts = inView.map((a) => feed.historyStart[a.accountId]).filter(Boolean).sort();
+  const historyStart = starts[0] ?? "";
+  const exhausted = !historyStart || feed.since <= historyStart;
+  // A login linked before we asked Plaid for two years got ~90 days.
+  const shortHistory = inView.some((a) => {
+    const first = feed.historyStart[a.accountId];
+    const linked = feed.linkedAt[a.itemId];
+    if (!first || !linked) return false;
+    const span = (new Date(linked).getTime() - new Date(`${first}T00:00:00Z`).getTime()) / 86_400_000;
+    return span < 100;
+  });
   const toBook = (t: CashTxnRow) => t.status === "open" || t.status === "unmapped";
   const toBookFor = (id: string) => feed.txns.filter((t) => t.accountId === id && toBook(t)).length;
   const totalBalance = visible.reduce((s, a) => s + (a.balanceCurrent ?? 0), 0);
   const byEntity = [
     ...ENTITY_LIST,
-    ...Array.from(new Set(visible.map((a) => a.entity))).filter((e) => !ENTITY_LIST.includes(e)),
+    ...Array.from(new Set(mappedVisible.map((a) => a.entity))).filter((e) => !ENTITY_LIST.includes(e)),
   ]
-    .map((e) => ({ entity: e, accts: visible.filter((a) => a.entity === e) }))
+    .map((e) => ({ entity: e, accts: mappedVisible.filter((a) => a.entity === e) }))
     .filter((g) => g.accts.length > 0);
-  // Pickers are scoped to the account's OWN entity — offering L0605 accounts
-  // for an L2031 bank account is how a mis-booking starts.
-  const cashFor = (entity: string) => feed.glAccounts.filter((g) => g.cash && g.entity === entity);
+
+  const save = (accountId: string, field: SaveField, v: string) =>
+    startTransition(async () => {
+      const r = await actionUpdateMapping(accountId, field, v).catch((err) => caughtAction(err));
+      setMsg(r.message);
+    });
+  const mapMany = (maps: { accountId: string; entity: string; glAccount: string }[]) =>
+    startTransition(async () => {
+      const r = await actionMapAccounts(maps).catch((err) => caughtAction(err));
+      setMsg(r.message);
+    });
 
   const connect = async () => {
     setConnecting(true);
     setMsg("");
+    const before = all.accounts.map((a) => a.accountId);
     try {
       const r = await fetch("/api/plaid/link-token", { method: "POST" });
       const body = (await r.json()) as { ok: boolean; link_token?: string; error?: string };
@@ -225,18 +333,25 @@ export function CashClient({
           token: body.link_token,
           onSuccess: (publicToken, metadata) => {
             setMsg("Connecting accounts…");
+            const institution = metadata.institution?.name ?? "";
+            const linked = (metadata.accounts ?? []).map((a) => a.id ?? "").filter(Boolean);
             void (async () => {
               const res = await fetch("/api/plaid/exchange", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  public_token: publicToken,
-                  institution: metadata.institution?.name ?? "",
-                }),
+                body: JSON.stringify({ public_token: publicToken, institution }),
               });
               const b = (await res.json()) as { ok: boolean; error?: string };
-              setMsg(b.ok ? "Bank connected." : b.error ?? "exchange failed");
               setConnecting(false);
+              if (!b.ok) {
+                setMsg(b.error ?? "exchange failed");
+                return;
+              }
+              setMsg(`${institution || "Bank"} connected — now map its accounts.`);
+              // Straight into mapping: the new login's accounts, from every
+              // entity's point of view.
+              setPanel({ ids: linked, before, title: institution });
+              router.push(hrefWith({ map: "1", scope: "all", acct: null }), { scroll: false });
               router.refresh();
             })();
           },
@@ -249,20 +364,24 @@ export function CashClient({
     }
   };
 
+  const scopeLabel = allScope
+    ? "All entities"
+    : entity
+      ? `${entity}${ENTITY_LABEL[entity] ? ` · ${ENTITY_LABEL[entity]}` : ""}`
+      : "";
+
   return (
     <Page>
       <Script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js" strategy="afterInteractive" />
-      {/* One datalist per entity — the offset boxes autocomplete off the
-          entity that owns the bank account. */}
-      {ENTITY_LIST.map((e) => (
+      {/* Datalists for the entities in view — the offset boxes and the
+          entry form autocomplete off the entity that owns the bank account. */}
+      {Array.from(new Set(all.accounts.map((a) => a.entity).filter(Boolean))).map((e) => (
         <datalist key={e} id={`gl-accounts-${e}`}>
-          {feed.glAccounts
-            .filter((g) => g.entity === e)
-            .map((g) => (
-              <option key={g.account} value={g.account}>
-                {g.name}
-              </option>
-            ))}
+          {(glByEntity.get(e) ?? []).map((g) => (
+            <option key={g.account} value={g.account}>
+              {g.name}
+            </option>
+          ))}
         </datalist>
       ))}
       {/* Job codes with their deal names — the picker matches on either, so
@@ -279,7 +398,7 @@ export function CashClient({
         title="Cash & Banks"
         subtitle={
           <>
-            {entity ? `${entity}${ENTITY_LABEL[entity] ? ` · ${ENTITY_LABEL[entity]}` : ""} · ` : ""}
+            {scopeLabel ? `${scopeLabel} · ` : ""}
             Last {feed.days} days
             {feed.lastSync ? ` · synced ${when(feed.lastSync)} via Plaid` : ""}
           </>
@@ -289,12 +408,26 @@ export function CashClient({
             items={[
               { value: feed.counts.booked + feed.counts.cleared, label: "in the GL", tone: "var(--good)" },
               { value: feed.counts.open + feed.counts.unmapped, label: "to book", tone: "var(--warn)" },
+              ...(unmappedAll.length
+                ? [{ value: unmappedAll.length, label: "accounts to map", tone: "var(--bad)" }]
+                : []),
             ]}
           />
         }
         actions={
           <>
             {msg && <span className="max-w-md text-xs text-[var(--muted)]">{msg}</span>}
+            <Segmented
+              options={[
+                {
+                  href: hrefWith({ scope: null, acct: null }),
+                  label: entity || sidebarEntity || "Entity",
+                  on: !allScope,
+                  title: "Only bank accounts mapped to the sidebar's entity",
+                },
+                { href: hrefWith({ scope: "all", acct: null }), label: "All entities", on: allScope },
+              ]}
+            />
             {feed.items.length > 0 && (
               <button
                 onClick={() =>
@@ -322,16 +455,68 @@ export function CashClient({
               to know what moved through one account is to point at it. */}
           <MasterLink
             href={hrefWith({ acct: null })}
-            selected={!selected}
+            selected={acctIds.length === 0}
             className="!mb-2 !mt-3 flex items-baseline justify-between"
           >
-            <span className="text-[13px] font-semibold">All accounts</span>
+            <span className="text-[13px] font-semibold">
+              {allScope ? "All accounts" : entity ? `All ${entity} accounts` : "All accounts"}
+            </span>
             <span className="font-mono text-xs">{fmt(totalBalance)}</span>
           </MasterLink>
+          {unmappedAll.length > 0 && (
+            <button
+              onClick={() => openPanel(null)}
+              className="mx-3 mb-1 flex items-center gap-2 rounded-lg border border-[#f0b4bc] bg-[var(--bad-bg)]/50 px-3 py-2 text-left text-xs text-[var(--bad)] hover:bg-[var(--bad-bg)]"
+            >
+              <span className="rounded-full bg-[var(--bad)] px-1.5 font-mono text-[11px] font-semibold text-white">
+                {unmappedAll.length}
+              </span>
+              <span className="flex-1 font-medium">
+                Unmapped account{unmappedAll.length === 1 ? "" : "s"}
+                {noEntity.length > 0 && noEntity.length < unmappedAll.length && (
+                  <span className="block font-normal opacity-80">{noEntity.length} with no entity yet</span>
+                )}
+              </span>
+              <span aria-hidden>Map →</span>
+            </button>
+          )}
           {visible.length === 0 && (
             <p className="px-[22px] py-2 text-xs text-[var(--faint)]">
-              {feed.items.length === 0 ? "No banks connected yet." : "Every account is hidden."}
+              {all.items.length === 0
+                ? "No banks connected yet."
+                : entity
+                  ? `No bank account is mapped to ${entity} yet.`
+                  : "Every account is hidden."}
             </p>
+          )}
+          {unmappedVisible.length > 0 && (
+            <div>
+              <MasterGroup>
+                <span className="text-[var(--bad)]">Needs mapping</span>
+              </MasterGroup>
+              {unmappedVisible.map((a) => (
+                <MasterLink
+                  key={a.accountId}
+                  href={hrefWith({ acct: a.accountId })}
+                  selected={selected?.accountId === a.accountId}
+                  className="!py-2"
+                >
+                  <span className="flex items-baseline gap-2">
+                    <span className="flex-1 truncate text-[13px] font-medium">
+                      {a.name}
+                      {a.mask ? ` …${a.mask}` : ""}
+                    </span>
+                    <span className="font-mono text-xs">{a.balanceCurrent == null ? "—" : fmt(a.balanceCurrent)}</span>
+                  </span>
+                  <span className="flex gap-2 text-[11px]">
+                    <span className="chip bg-[var(--bad-bg)] text-[10px] text-[var(--bad)]">not mapped</span>
+                    <span className="truncate text-[var(--faint)]">
+                      {a.entity || "no entity"} · {a.institution}
+                    </span>
+                  </span>
+                </MasterLink>
+              ))}
+            </div>
           )}
           {byEntity.map((g) => (
             <div key={g.entity}>
@@ -361,7 +546,7 @@ export function CashClient({
                       </span>
                     </span>
                     <span className="flex gap-2 text-[11px] text-[var(--faint)]">
-                      <span className="font-mono">{a.glAccount || "not mapped"}</span>
+                      <span className="font-mono">{a.glAccount}</span>
                       <span className="truncate">{a.institution}</span>
                       {n > 0 && <span className="ml-auto whitespace-nowrap text-[var(--warn)]">{n} to book</span>}
                     </span>
@@ -373,38 +558,80 @@ export function CashClient({
         </MasterColumn>
 
         <DetailPane className="flex flex-col gap-3.5">
+          {panelOpen && (
+            <MapPanel
+              accounts={panelAccounts}
+              title={panel?.title ?? ""}
+              fresh={!!panel?.before}
+              entities={entities}
+              entityLabel={ENTITY_LABEL}
+              glOptsFor={glOptsFor}
+              glByEntity={glByEntity}
+              busy={busy}
+              save={save}
+              mapMany={mapMany}
+              onClose={closePanel}
+            />
+          )}
+
+          {!panelOpen && unmappedAll.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#f0b4bc] bg-[#fff5f6] px-4 py-3 text-[13px]">
+              <span className="rounded-full bg-[var(--bad)] px-2 py-0.5 font-mono text-xs font-semibold text-white">
+                {unmappedAll.length}
+              </span>
+              <span className="min-w-0 flex-1 text-[var(--bad)]">
+                <b>Unmapped accounts.</b>{" "}
+                {noEntity.length > 0 && `${noEntity.length} have no entity yet`}
+                {noEntity.length > 0 && unmappedAll.length > noEntity.length && " · "}
+                {unmappedAll.length > noEntity.length &&
+                  `${unmappedAll.length - noEntity.length} need a GL cash account`}
+                . Their transactions can&rsquo;t be checked against the GL until they&rsquo;re mapped.
+              </span>
+              <button onClick={() => openPanel(null)} className="btn-primary btn-sm">
+                Map {unmappedAll.length} account{unmappedAll.length === 1 ? "" : "s"}
+              </button>
+            </div>
+          )}
+
           {/* Transactions with GL status */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="m-0 text-lg font-semibold">
-              {selected ? `${selected.name}${selected.mask ? ` …${selected.mask}` : ""}` : `Transactions — last ${feed.days} days`}
+              {selected ? `${selected.name}${selected.mask ? ` …${selected.mask}` : ""}` : "Transactions"}
+              <span className="ml-2 text-[13px] font-normal text-[var(--faint)]">last {feed.days} days</span>
             </h2>
             <span className="text-[13px] text-[var(--faint)]">
-              {rows.length} of {feed.txns.length}
+              {anyFilter ? `${rows.length} of ${feed.scopedTotal}` : rows.length}
             </span>
-            <Segmented
-              className="ml-auto"
-              options={[
-                { href: hrefWith({ only: null }), label: "All", on: !onlyOpen },
-                { href: hrefWith({ only: "open" }), label: "Only what needs booking", on: onlyOpen },
-              ]}
-            />
           </div>
+          <TxnFilters
+            key={sp.toString()}
+            accounts={visible}
+            acctIds={acctIds}
+            q={sp.get("q") ?? ""}
+            min={sp.get("min") ?? ""}
+            max={sp.get("max") ?? ""}
+            status={statusParam}
+            anyFilter={anyFilter}
+            go={(patch) => router.replace(hrefWith(patch), { scroll: false })}
+          />
           {rows.length === 0 ? (
             <Empty>
-              {feed.items.length === 0
+              {all.items.length === 0
                 ? "No banks connected yet — use “Connect a bank” above."
-                : acctFilter || onlyOpen
+                : anyFilter
                   ? // The feed has rows; this filter just does not.
                     "Nothing matches the current filter."
-                  : feed.txns.length === 0
-                    ? // Plaid prepares an item's history asynchronously AFTER
-                      // linking, so the sync at connect time can legitimately
-                      // return nothing. Say so rather than looking broken.
-                      "Connected, but no transactions yet. Plaid prepares history in the background just after a bank is linked — hit “Sync now” (it also runs automatically each morning)."
-                    : "Everything in the window is already in the GL. ✓"}
-              {(acctFilter || onlyOpen) && (
+                  : visible.length === 0 && entity
+                    ? `No bank account is mapped to ${entity} yet — map one above, or switch to All entities.`
+                    : feed.txns.length === 0
+                      ? // Plaid prepares an item's history asynchronously AFTER
+                        // linking, so the sync at connect time can legitimately
+                        // return nothing. Say so rather than looking broken.
+                        "Connected, but no transactions yet. Plaid prepares history in the background just after a bank is linked — hit “Sync now” (it also runs automatically each morning)."
+                      : "Everything in the window is already in the GL. ✓"}
+              {anyFilter && (
                 <Link
-                  href={hrefWith({ acct: null, only: null })}
+                  href={hrefWith({ acct: null, only: null, q: null, min: null, max: null, status: null })}
                   scroll={false}
                   className="ml-2 font-medium text-[var(--navy)] hover:underline"
                 >
@@ -426,6 +653,7 @@ export function CashClient({
                     busy={busy}
                     onMsg={setMsg}
                     start={startTransition}
+                    onMap={() => openPanel([t.accountId])}
                   />
                 ))}
               </div>
@@ -451,6 +679,7 @@ export function CashClient({
                         busy={busy}
                         onMsg={setMsg}
                         start={startTransition}
+                        onMap={() => openPanel([t.accountId])}
                       />
                     ))}
                   </tbody>
@@ -458,19 +687,55 @@ export function CashClient({
               </div>
             </>
           )}
+          {all.items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-3 py-1 text-xs text-[var(--muted)]">
+              {exhausted || feed.days >= 730 ? (
+                <span>
+                  {historyStart
+                    ? `No older transactions from the bank (history starts ${historyStart}).`
+                    : "No transactions stored for these accounts yet."}
+                  {shortHistory &&
+                    " This login was linked when Plaid gave about 90 days of history; logins connected from now on get up to two years — reconnect the bank to pull more."}
+                </span>
+              ) : (
+                <Link
+                  href={hrefWith({ days: String(Math.min(feed.days + 30, 730)) })}
+                  scroll={false}
+                  className="btn hover:no-underline"
+                >
+                  Load more (30 more days)
+                </Link>
+              )}
+              {feed.days > 30 && (
+                <Link href={hrefWith({ days: null })} scroll={false} className="text-[var(--faint)] hover:underline">
+                  back to 30 days
+                </Link>
+              )}
+            </div>
+          )}
           <p className="m-0 text-xs leading-[18px] text-[var(--faint)]">
-            &ldquo;In the GL&rdquo; matches on the mapped cash account, the exact amount, and a date within a
-            few days — deliberately strict, since a false ✓ would hide a missing entry. Booking drafts a
+            &ldquo;In the GL&rdquo; matches on the mapped entity and cash account, the exact amount, and a date
+            within a few days — deliberately strict, since a false ✓ would hide a missing entry. Booking drafts a
             balanced batch on Bookings; nothing posts to MRI from here.
           </p>
 
       {/* Account mapping */}
       {feed.accounts.length > 0 && (
         <section className="mt-2">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-sm font-semibold">
-              Bank accounts — name them, and map each to its GL cash account
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 mr-auto text-sm font-semibold">
+              Bank accounts{entity ? ` mapped to ${entity}` : ""} — name them, and map each to its entity and GL
+              cash account
             </h2>
+            {unmappedVisible.length > 0 && (
+              <button
+                onClick={() => setOnlyUnmapped((v) => !v)}
+                aria-pressed={onlyUnmapped}
+                className={`btn btn-sm ${onlyUnmapped ? "!border-[var(--bad)] !text-[var(--bad)]" : ""}`}
+              >
+                {onlyUnmapped ? "Show all" : `Only unmapped (${unmappedVisible.length})`}
+              </button>
+            )}
             {hidden.length > 0 && (
               <button
                 onClick={() => setShowHidden((v) => !v)}
@@ -481,7 +746,7 @@ export function CashClient({
             )}
           </div>
           <div className="card hidden md:block">
-            <table className="tbl min-w-[720px]">
+            <table className="tbl min-w-[760px]">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -493,17 +758,11 @@ export function CashClient({
               </thead>
               <tbody>
                 {mappingRows.map((a) => {
-                  const save = (field: "glAccount" | "offsetAccount" | "ignored" | "entity" | "nickname", v: string) =>
-                    startTransition(async () => {
-                      const r = await actionUpdateMapping(a.accountId, field, v).catch((err) =>
-                        caughtAction(err),
-                      );
-                      setMsg(r.message);
-                    });
+                  const off = needsMap(a);
                   return (
                     <tr
                       key={a.accountId}
-                      className={a.ignored ? "opacity-45" : ""}
+                      className={a.ignored ? "opacity-45" : off ? "bg-[#fff8f9] [&>td:first-child]:shadow-[inset_3px_0_0_var(--bad)]" : ""}
                     >
                       <td>
                         {/* Editable: "BUSINESS ANALYSIS" is the bank's idea of
@@ -516,13 +775,14 @@ export function CashClient({
                           title="Your name for this account — clear it to go back to the bank's name"
                           onBlur={(e) => {
                             const v = e.target.value.trim();
-                            if (v !== a.nickname) save("nickname", v);
+                            if (v !== a.nickname) save(a.accountId, "nickname", v);
                           }}
                           className="w-52 field input-cell h-7 px-2 text-xs disabled:opacity-50"
                         />
                         {/* What the bank calls it, kept as provenance — its
                             legal name usually says which entity owns it. */}
-                        <div className="mt-0.5 text-[11px] text-[var(--faint)]">
+                        <div className="mt-0.5 max-w-[16rem] text-[11px] text-[var(--faint)]">
+                          {a.institution && `${a.institution} · `}
                           {a.mask ? `…${a.mask} · ` : ""}
                           {a.subtype}
                           {a.nickname && ` · ${a.bankName}`}
@@ -530,50 +790,45 @@ export function CashClient({
                         </div>
                       </td>
                       <td>
-                        <select
-                          defaultValue={a.entity}
+                        <EntityCombo
+                          entities={entities}
+                          value={a.entity}
                           disabled={a.ignored}
-                          onChange={(e) => save("entity", e.target.value)}
-                          className="w-40 field input-cell h-7 px-2 text-xs disabled:opacity-50"
-                        >
-                          {!a.entity && <option value="">— choose entity —</option>}
-                          {ENTITY_LIST.map((e) => (
-                            <option key={e} value={e}>
-                              {e}
-                              {ENTITY_LABEL[e] ? ` · ${ENTITY_LABEL[e]}` : ""}
-                            </option>
-                          ))}
-                        </select>
+                          tone="missing"
+                          ariaLabel={`Entity for ${a.name}`}
+                          onPick={(v) => save(a.accountId, "entity", v)}
+                          className="w-48"
+                        />
                       </td>
                       <td>
                         {/* Picked from the ledger, never typed — a mistyped
                             account number would silently break GL matching. */}
-                        <select
-                          defaultValue={a.glAccount}
-                          disabled={a.ignored}
-                          onChange={(e) => save("glAccount", e.target.value)}
-                          className="w-64 field input-cell h-7 px-2 font-mono text-xs disabled:opacity-50"
-                        >
-                          <option value="">— not mapped —</option>
-                          {cashFor(a.entity).map((g) => (
-                            <option key={g.account} value={g.account}>
-                              {g.account} · {g.name}
-                            </option>
-                          ))}
-                        </select>
+                        <SearchCombo
+                          options={glOptsFor(a.entity)}
+                          value={a.glAccount}
+                          disabled={a.ignored || !a.entity}
+                          placeholder={a.entity ? "Choose GL account…" : "choose entity first"}
+                          searchPlaceholder={`Search ${a.entity}'s accounts by number or name…`}
+                          clearLabel="— not mapped —"
+                          emptyText={`${a.entity} has no accounts in the GL yet.`}
+                          tone={a.entity ? "missing" : undefined}
+                          ariaLabel={`GL cash account for ${a.name}`}
+                          onPick={(v) => save(a.accountId, "glAccount", v)}
+                          className="w-60"
+                        />
                       </td>
                       <td>
                         <input
                           list={`gl-accounts-${a.entity}`}
                           defaultValue={a.offsetAccount}
-                          disabled={a.ignored}
+                          disabled={a.ignored || !a.entity}
                           placeholder="type or pick"
                           onBlur={(e) => {
                             const v = e.target.value.trim().split(" ")[0];
                             if (v === a.offsetAccount) return;
-                            save("offsetAccount", v);
+                            save(a.accountId, "offsetAccount", v);
                           }}
-                          className="w-40 field input-cell h-7 px-2 font-mono text-xs disabled:opacity-50"
+                          className="w-36 field input-cell h-7 px-2 font-mono text-xs disabled:opacity-50"
                         />
                       </td>
                       <td className="text-right">
@@ -581,14 +836,14 @@ export function CashClient({
                           <input
                             type="checkbox"
                             checked={a.ignored}
-                            onChange={(e) => save("ignored", String(e.target.checked))}
+                            onChange={(e) => save(a.accountId, "ignored", String(e.target.checked))}
                             className="h-3.5 w-3.5 accent-[var(--navy)]"
                           />
                           hide
                         </label>
                         <button
                           onClick={() => {
-                            if (!window.confirm(`Disconnect ${a.name}? Its synced transactions are removed too.`)) return;
+                            if (!window.confirm(`Disconnect ${a.institution || a.name}? Every account on that bank login, and their synced transactions, are removed.`)) return;
                             startTransition(async () => {
                               const r = await actionRemovePlaidItem(a.itemId).catch((e) => caughtAction(e));
                               setMsg(r.message);
@@ -608,106 +863,365 @@ export function CashClient({
 
           {/* Phone mapping: stacked, full-width controls. */}
           <div className="space-y-2 md:hidden">
-            {mappingRows.map((a) => {
-              const save = (field: "glAccount" | "offsetAccount" | "ignored" | "entity" | "nickname", v: string) =>
-                startTransition(async () => {
-                  const r = await actionUpdateMapping(a.accountId, field, v).catch((err) =>
-                    caughtAction(err),
-                  );
-                  setMsg(r.message);
-                });
-              return (
-                <div
-                  key={a.accountId}
-                  className={`rounded-[10px] border border-[var(--line)] bg-white p-3 ${a.ignored ? "opacity-50" : ""}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <input
-                        defaultValue={a.nickname}
-                        disabled={a.ignored}
-                        placeholder={a.bankName}
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v !== a.nickname) save("nickname", v);
-                        }}
-                        className="field input-cell block w-full px-2 text-sm font-medium disabled:opacity-50"
-                      />
-                      <div className="mt-0.5 text-[11px] text-[var(--faint)]">
-                        {a.mask ? `…${a.mask} · ` : ""}
-                        {a.subtype}
-                        {a.nickname && ` · ${a.bankName}`}
-                        {a.officialName && a.officialName !== a.bankName && ` · ${a.officialName}`}
-                      </div>
+            {mappingRows.map((a) => (
+              <div
+                key={a.accountId}
+                className={`rounded-[10px] border bg-white p-3 ${
+                  a.ignored ? "border-[var(--line)] opacity-50" : needsMap(a) ? "border-[#f0b4bc]" : "border-[var(--line)]"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <input
+                      defaultValue={a.nickname}
+                      disabled={a.ignored}
+                      placeholder={a.bankName}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v !== a.nickname) save(a.accountId, "nickname", v);
+                      }}
+                      className="field input-cell block w-full px-2 text-sm font-medium disabled:opacity-50"
+                    />
+                    <div className="mt-0.5 text-[11px] text-[var(--faint)]">
+                      {a.institution && `${a.institution} · `}
+                      {a.mask ? `…${a.mask} · ` : ""}
+                      {a.subtype}
+                      {a.nickname && ` · ${a.bankName}`}
+                      {a.officialName && a.officialName !== a.bankName && ` · ${a.officialName}`}
                     </div>
-                    <label className="flex shrink-0 cursor-pointer items-center gap-1 text-xs text-[var(--muted)]">
-                      <input
-                        type="checkbox"
-                        checked={a.ignored}
-                        onChange={(e) => save("ignored", String(e.target.checked))}
-                        className="h-4 w-4 accent-[var(--navy)]"
-                      />
-                      hide
-                    </label>
                   </div>
-                  <div className="mt-2 space-y-2">
-                    <label className="block eyebrow">
-                      Entity
-                      <select
-                        defaultValue={a.entity}
-                        disabled={a.ignored}
-                        onChange={(e) => save("entity", e.target.value)}
-                        className="field input-cell mt-0.5 block w-full px-2 text-xs disabled:opacity-50"
-                      >
-                        {!a.entity && <option value="">— choose entity —</option>}
-                        {ENTITY_LIST.map((e) => (
-                          <option key={e} value={e}>
-                            {e}
-                            {ENTITY_LABEL[e] ? ` · ${ENTITY_LABEL[e]}` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block eyebrow">
-                      GL cash account
-                      <select
-                        defaultValue={a.glAccount}
-                        disabled={a.ignored}
-                        onChange={(e) => save("glAccount", e.target.value)}
-                        className="field input-cell mt-0.5 block w-full px-2 font-mono text-xs disabled:opacity-50"
-                      >
-                        <option value="">— not mapped —</option>
-                        {cashFor(a.entity).map((g) => (
-                          <option key={g.account} value={g.account}>
-                            {g.account} · {g.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block eyebrow">
-                      Default offset
-                      <input
-                        list={`gl-accounts-${a.entity}`}
-                        defaultValue={a.offsetAccount}
-                        disabled={a.ignored}
-                        placeholder="type or pick"
-                        onBlur={(e) => {
-                          const v = e.target.value.trim().split(" ")[0];
-                          if (v !== a.offsetAccount) save("offsetAccount", v);
-                        }}
-                        className="field input-cell mt-0.5 block w-full px-2 font-mono text-xs disabled:opacity-50"
-                      />
-                    </label>
-                  </div>
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1 text-xs text-[var(--muted)]">
+                    <input
+                      type="checkbox"
+                      checked={a.ignored}
+                      onChange={(e) => save(a.accountId, "ignored", String(e.target.checked))}
+                      className="h-4 w-4 accent-[var(--navy)]"
+                    />
+                    hide
+                  </label>
                 </div>
-              );
-            })}
+                <div className="mt-2 space-y-2">
+                  <div className="eyebrow">
+                    Entity
+                    <EntityCombo
+                      entities={entities}
+                      value={a.entity}
+                      disabled={a.ignored}
+                      tone="missing"
+                      ariaLabel={`Entity for ${a.name}`}
+                      onPick={(v) => save(a.accountId, "entity", v)}
+                      className="mt-0.5 !h-9 w-full normal-case tracking-normal"
+                    />
+                  </div>
+                  <div className="eyebrow">
+                    GL cash account
+                    <SearchCombo
+                      options={glOptsFor(a.entity)}
+                      value={a.glAccount}
+                      disabled={a.ignored || !a.entity}
+                      placeholder={a.entity ? "Choose GL account…" : "choose entity first"}
+                      searchPlaceholder="Search by number or name…"
+                      clearLabel="— not mapped —"
+                      tone={a.entity ? "missing" : undefined}
+                      ariaLabel={`GL cash account for ${a.name}`}
+                      onPick={(v) => save(a.accountId, "glAccount", v)}
+                      className="mt-0.5 !h-9 w-full normal-case tracking-normal"
+                    />
+                  </div>
+                  <label className="block eyebrow">
+                    Default offset
+                    <input
+                      list={`gl-accounts-${a.entity}`}
+                      defaultValue={a.offsetAccount}
+                      disabled={a.ignored || !a.entity}
+                      placeholder="type or pick"
+                      onBlur={(e) => {
+                        const v = e.target.value.trim().split(" ")[0];
+                        if (v !== a.offsetAccount) save(a.accountId, "offsetAccount", v);
+                      }}
+                      className="field input-cell mt-0.5 block w-full px-2 font-mono text-xs disabled:opacity-50"
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       )}
     </DetailPane>
       </Workbench>
     </Page>
+  );
+}
+
+/** "Map N new accounts": every account of a bank login (or everything still
+ *  unmapped) with an entity picker, a GL cash account picker, an ignore
+ *  toggle, and evidence-backed suggestions offered with a one-click "Use".
+ *  Nothing is applied without a click. */
+function MapPanel({
+  accounts,
+  title,
+  fresh,
+  entities,
+  entityLabel,
+  glOptsFor,
+  glByEntity,
+  busy,
+  save,
+  mapMany,
+  onClose,
+}: {
+  accounts: CashAccountRow[];
+  title: string;
+  /** Opened straight after a bank login (vs. "everything unmapped"). */
+  fresh: boolean;
+  entities: EntityInfo[];
+  entityLabel: Record<string, string>;
+  glOptsFor: (entity: string) => ComboOption[];
+  glByEntity: Map<string, GlAccountRow[]>;
+  busy: boolean;
+  save: (accountId: string, field: SaveField, v: string) => void;
+  mapMany: (maps: { accountId: string; entity: string; glAccount: string }[]) => void;
+  onClose: () => void;
+}) {
+  // Suggestions are asked for when the panel opens (and when its account
+  // set changes) — the page render itself never pays for them.
+  const key = accounts.map((a) => a.accountId).sort().join(",");
+  const [sugg, setSugg] = useState<{ key: string; data: Record<string, MappingSuggestion[]> } | null>(null);
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    actionSuggestMappings(key.split(","))
+      .then((r) => {
+        if (alive) setSugg({ key, data: r.suggestions });
+      })
+      .catch(() => {
+        if (alive) setSugg({ key, data: {} });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  const loading = !!key && sugg?.key !== key;
+  const suggestions = sugg?.data ?? {};
+
+  const todo = accounts.filter(needsMap);
+  const done = accounts.filter((a) => !a.ignored && !needsMap(a));
+  // "Apply all": confident EPIQ suggestions with a GL account that is on
+  // the entity's books, for accounts not yet mapped that way.
+  const bulk = todo
+    .map((a) => ({ a, s: (suggestions[a.accountId] ?? []).find((s) => s.source === "epiq" && s.confident && s.glAccount) }))
+    .filter((x): x is { a: CashAccountRow; s: MappingSuggestion } => !!x.s);
+
+  return (
+    <section className="rounded-[12px] border-2 border-[var(--navy)] bg-white shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--line-head)] px-4 py-3">
+        <div className="mr-auto min-w-0">
+          <h2 className="m-0 text-base font-semibold">
+            {fresh
+              ? `Map ${accounts.length} new account${accounts.length === 1 ? "" : "s"}${title ? ` — ${title}` : ""}`
+              : `Accounts to map (${accounts.length})`}
+          </h2>
+          <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">
+            Pick the entity that owns each account and its GL cash account. Matching checks only that entity&rsquo;s
+            account. Not one of ours? Ignore it.{" "}
+            <span className="font-medium text-[var(--secondary)]">
+              {done.length} mapped · {todo.length} to go
+            </span>
+          </p>
+        </div>
+        {bulk.length > 1 && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              mapMany(bulk.map(({ a, s }) => ({ accountId: a.accountId, entity: s.entity, glAccount: s.glAccount })))
+            }
+            title={bulk.map(({ a, s }) => `…${a.mask} → ${s.entity} ${s.glAccount}`).join("\n")}
+            className="btn-primary"
+          >
+            Apply {bulk.length} EPIQ suggestions
+          </button>
+        )}
+        <button onClick={onClose} className="btn">
+          {todo.length === 0 ? "Done" : "Close"}
+        </button>
+      </div>
+      {accounts.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[13px] text-[var(--faint)]">
+          {fresh ? "Loading the new accounts…" : "Every account is mapped. ✓"}
+        </p>
+      ) : (
+        <ul className="m-0 list-none divide-y divide-[var(--line-row)] p-0">
+          {accounts.map((a) => (
+            <MapRow
+              key={a.accountId}
+              a={a}
+              suggestions={suggestions[a.accountId] ?? []}
+              loading={loading}
+              entities={entities}
+              entityLabel={entityLabel}
+              glOptions={glOptsFor(a.entity)}
+              glByEntity={glByEntity}
+              busy={busy}
+              save={save}
+              mapMany={mapMany}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function MapRow({
+  a,
+  suggestions,
+  loading,
+  entities,
+  entityLabel,
+  glOptions: opts,
+  glByEntity,
+  busy,
+  save,
+  mapMany,
+}: {
+  a: CashAccountRow;
+  suggestions: MappingSuggestion[];
+  loading: boolean;
+  entities: EntityInfo[];
+  entityLabel: Record<string, string>;
+  glOptions: ComboOption[];
+  glByEntity: Map<string, GlAccountRow[]>;
+  busy: boolean;
+  save: (accountId: string, field: SaveField, v: string) => void;
+  mapMany: (maps: { accountId: string; entity: string; glAccount: string }[]) => void;
+}) {
+  const mapped = !a.ignored && !needsMap(a);
+  const glName = (glByEntity.get(a.entity) ?? []).find((g) => g.account === a.glAccount)?.name ?? "";
+  // A suggestion already in place isn't a suggestion any more.
+  const offers = a.ignored
+    ? []
+    : suggestions.filter((s) => !(s.entity === a.entity && (s.glAccount === a.glAccount || !s.glAccount)));
+  const SRC: Record<MappingSuggestion["source"], string> = {
+    epiq: "bg-[var(--violet-bg)] text-[var(--violet)]",
+    "gl-name": "bg-[var(--navy-soft)] text-[var(--navy)]",
+    "gl-activity": "bg-[var(--warn-bg)] text-[var(--warn)]",
+  };
+
+  return (
+    <li
+      className={`grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-start ${
+        a.ignored ? "opacity-50" : mapped ? "bg-[#f6fbf4]" : ""
+      }`}
+    >
+      {/* The bank's own words — the official/legal name usually says which
+          entity owns the account. */}
+      <div className="min-w-0">
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-5" title={a.officialName || a.bankName}>
+            {a.officialName || a.bankName || "Account"}
+          </span>
+          <span className="shrink-0 font-mono text-xs">{a.balanceCurrent == null ? "—" : fmt(a.balanceCurrent)}</span>
+        </div>
+        <div className="mt-0.5 text-[11px] text-[var(--muted)]">
+          {a.institution || "Bank"}
+          {a.mask && <span className="font-mono"> · …{a.mask}</span>}
+          {a.subtype && ` · ${a.subtype}`}
+          {a.officialName && a.bankName && a.officialName !== a.bankName && ` · ${a.bankName}`}
+          {a.nickname && ` · “${a.nickname}”`}
+        </div>
+        <div className="mt-1">
+          {a.ignored ? (
+            <span className="chip bg-[var(--line-row)] text-[10px] text-[var(--muted)]">ignored</span>
+          ) : mapped ? (
+            <span className="chip bg-[var(--good-bg)] text-[10px] text-[var(--good)]">
+              mapped ✓ {a.entity} {a.glAccount}
+            </span>
+          ) : (
+            <span className="chip bg-[var(--bad-bg)] text-[10px] text-[var(--bad)]">
+              {a.entity ? "needs a GL cash account" : "unmapped"}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="min-w-0">
+        <div className="eyebrow mb-0.5 text-[10px]">Entity</div>
+        <EntityCombo
+          entities={entities}
+          value={a.entity}
+          disabled={a.ignored}
+          tone="missing"
+          ariaLabel={`Entity for ${a.officialName || a.bankName}`}
+          onPick={(v) => save(a.accountId, "entity", v)}
+          className="!h-8 w-full"
+        />
+        {a.entity && entityLabel[a.entity] && (
+          <div className="mt-0.5 truncate text-[11px] text-[var(--faint)]">{entityLabel[a.entity]}</div>
+        )}
+      </div>
+      <div className="min-w-0">
+        <div className="eyebrow mb-0.5 text-[10px]">GL cash account</div>
+        <SearchCombo
+          options={opts}
+          value={a.glAccount}
+          disabled={a.ignored || !a.entity}
+          placeholder={a.entity ? "Choose GL account…" : "choose entity first"}
+          searchPlaceholder={`Search ${a.entity}'s accounts by number or name…`}
+          clearLabel="— not mapped —"
+          emptyText={`${a.entity} has no accounts in the GL yet.`}
+          tone={a.entity ? "missing" : undefined}
+          ariaLabel={`GL cash account for ${a.officialName || a.bankName}`}
+          onPick={(v) => save(a.accountId, "glAccount", v)}
+          className="!h-8 w-full"
+        />
+        {glName && <div className="mt-0.5 truncate text-[11px] text-[var(--faint)]">{glName}</div>}
+      </div>
+      <label className="flex cursor-pointer items-center gap-1.5 self-center text-xs text-[var(--muted)] md:mt-4">
+        <input
+          type="checkbox"
+          checked={a.ignored}
+          onChange={(e) => save(a.accountId, "ignored", String(e.target.checked))}
+          className="h-4 w-4 accent-[var(--navy)]"
+        />
+        Ignore
+      </label>
+
+      {(offers.length > 0 || (loading && !mapped && !a.ignored)) && (
+        <div className="flex flex-wrap items-center gap-1.5 md:col-span-4">
+          <span className="text-[11px] text-[var(--muted)]">Suggested</span>
+          {loading && offers.length === 0 ? (
+            <span className="text-[11px] text-[var(--faint)]">checking EPIQ and the GL…</span>
+          ) : (
+            offers.map((s) => (
+              <span
+                key={`${s.entity}|${s.glAccount}|${s.source}`}
+                title={s.why}
+                className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-[var(--blue-2)] bg-white py-0.5 pl-1.5 pr-0.5 text-xs"
+              >
+                <span className={`chip text-[10px] font-semibold ${SRC[s.source]}`}>{s.label}</span>
+                <span className="font-mono font-semibold text-[var(--navy)]">{s.entity}</span>
+                <span className="max-w-[12rem] truncate text-[var(--secondary)]">{entityLabel[s.entity] || ""}</span>
+                {s.glAccount ? (
+                  <>
+                    <span className="whitespace-nowrap font-mono">{s.glAccount}</span>
+                    <span className="max-w-[12rem] truncate text-[var(--faint)]">{s.glName}</span>
+                  </>
+                ) : (
+                  <span className="text-[11px] italic text-[var(--faint)]">entity only</span>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => mapMany([{ accountId: a.accountId, entity: s.entity, glAccount: s.glAccount }])}
+                  className="btn-primary btn-sm !h-6 !px-2 !text-[11px]"
+                >
+                  Use
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -1130,6 +1644,7 @@ function TxnCard({
   busy,
   onMsg,
   start,
+  onMap,
 }: {
   t: CashTxnRow;
   glAccounts: CashFeed["glAccounts"];
@@ -1137,6 +1652,7 @@ function TxnCard({
   busy: boolean;
   onMsg: (s: string) => void;
   start: (fn: () => void) => void;
+  onMap: () => void;
 }) {
   const [open, setOpen] = useState(false);
   // Reopen after mount when a stale-deploy reload stashed this row's
@@ -1171,6 +1687,11 @@ function TxnCard({
         )}
         {t.detail && <span className="truncate text-[10px] text-[var(--faint)]">{t.detail}</span>}
       </div>
+      {t.status === "unmapped" && (
+        <button onClick={onMap} className="btn btn-sm mt-2 !border-[var(--bad)] !text-[var(--bad)]">
+          Map this account…
+        </button>
+      )}
       {(bookable || t.manualBooked) && (
         <div className="mt-2 flex items-center gap-2">
           {bookable && (
@@ -1210,6 +1731,7 @@ function TxnRow({
   busy,
   onMsg,
   start,
+  onMap,
 }: {
   t: CashTxnRow;
   glAccounts: CashFeed["glAccounts"];
@@ -1217,6 +1739,7 @@ function TxnRow({
   busy: boolean;
   onMsg: (s: string) => void;
   start: (fn: () => void) => void;
+  onMap: () => void;
 }) {
   const [open, setOpen] = useState(false);
   // Reopen after mount when a stale-deploy reload stashed this row's
@@ -1256,7 +1779,11 @@ function TxnRow({
           )}
         </td>
         <td>
-          {bookable || t.manualBooked ? (
+          {t.status === "unmapped" ? (
+            <button onClick={onMap} className="btn btn-sm !border-[var(--bad)] !text-[var(--bad)]">
+              Map…
+            </button>
+          ) : bookable || t.manualBooked ? (
             <div className="flex items-center gap-1.5">
               {bookable && (
                 <button
@@ -1294,5 +1821,150 @@ function TxnRow({
         </tr>
       )}
     </>
+  );
+}
+
+const STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "Any status" },
+  { value: "tobook", label: "Needs booking" },
+  { value: "open", label: "Not in GL" },
+  { value: "unmapped", label: "Unmapped account" },
+  { value: "drafted", label: "Drafted" },
+  { value: "booked", label: "In GL ✓" },
+  { value: "cleared", label: "Cleared ✓" },
+];
+
+/** The transaction query bar: bank accounts (searchable, several at once),
+ *  payee / amount search, an amount range and a status. Everything lands in
+ *  the URL and the server does the filtering. */
+function TxnFilters({
+  accounts,
+  acctIds,
+  q: q0,
+  min: min0,
+  max: max0,
+  status,
+  anyFilter,
+  go,
+}: {
+  accounts: CashAccountRow[];
+  acctIds: string[];
+  q: string;
+  min: string;
+  max: string;
+  status: string;
+  anyFilter: boolean;
+  go: (patch: Record<string, string | null>) => void;
+}) {
+  const [q, setQ] = useState(q0);
+  const [min, setMin] = useState(min0);
+  const [max, setMax] = useState(max0);
+  const label = (a: CashAccountRow) => `${a.name}${a.mask ? ` …${a.mask}` : ""}`;
+  const options: ComboOption[] = accounts
+    .filter((a) => !acctIds.includes(a.accountId))
+    .map((a) => ({
+      value: a.accountId,
+      code: a.mask ? `…${a.mask}` : "",
+      label: a.name,
+      hint: [a.entity, a.institution, a.officialName !== a.name ? a.officialName : "", a.bankName !== a.name ? a.bankName : ""]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+  const submit = () =>
+    go({
+      q: q.trim() || null,
+      min: min.trim() || null,
+      max: max.trim() || null,
+    });
+  const field = "field input-cell h-8 px-2 text-xs";
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {acctIds.map((id) => {
+        const a = accounts.find((x) => x.accountId === id);
+        return (
+          <span
+            key={id}
+            className="flex h-8 items-center gap-1 rounded-lg border border-[var(--blue-2)] bg-[var(--navy-soft)] pl-2 pr-1 text-xs text-[var(--navy)]"
+          >
+            {a ? label(a) : "account not in view"}
+            <button
+              type="button"
+              aria-label="Remove account filter"
+              onClick={() => go({ acct: acctIds.filter((x) => x !== id).join(",") || null })}
+              className="px-1 text-[var(--muted)] hover:text-[var(--bad)]"
+            >
+              ✕
+            </button>
+          </span>
+        );
+      })}
+      {options.length > 0 && (
+        <SearchCombo
+          options={options}
+          value=""
+          placeholder={acctIds.length ? "+ account" : "All bank accounts"}
+          searchPlaceholder="Search name, bank, official name or last 4…"
+          ariaLabel="Filter by bank account"
+          onPick={(v) => v && go({ acct: [...acctIds, v].join(",") })}
+          className="!h-8 w-44"
+        />
+      )}
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onBlur={() => q.trim() !== q0 && submit()}
+        placeholder="Search payee or amount (1,250.00)"
+        aria-label="Search payee, description or amount"
+        className={`${field} w-56`}
+      />
+      <input
+        value={min}
+        onChange={(e) => setMin(e.target.value)}
+        onBlur={() => min.trim() !== min0 && submit()}
+        inputMode="decimal"
+        placeholder="min $"
+        aria-label="Minimum amount"
+        className={`${field} w-20 text-right font-mono`}
+      />
+      <input
+        value={max}
+        onChange={(e) => setMax(e.target.value)}
+        onBlur={() => max.trim() !== max0 && submit()}
+        inputMode="decimal"
+        placeholder="max $"
+        aria-label="Maximum amount"
+        className={`${field} w-20 text-right font-mono`}
+      />
+      <select
+        value={status}
+        onChange={(e) => go({ status: e.target.value || null, only: null })}
+        aria-label="Status"
+        className={`${field} w-36`}
+      >
+        {STATUS_FILTERS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="btn btn-sm">
+        Search
+      </button>
+      {anyFilter && (
+        <button
+          type="button"
+          onClick={() => go({ acct: null, q: null, min: null, max: null, status: null, only: null })}
+          className="text-xs text-[var(--faint)] hover:text-[var(--ink)] hover:underline"
+        >
+          clear
+        </button>
+      )}
+    </form>
   );
 }
