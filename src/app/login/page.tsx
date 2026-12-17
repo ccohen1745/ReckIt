@@ -19,7 +19,7 @@ export default async function LoginPage({
         <p className="mt-1 text-sm text-[var(--muted)]">{BRAND.tagline}</p>
         {sp.error && (
           <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            That sign-in link expired or was already used. Request a new one.
+            That sign-in link expired or was already used. Request a new code and type it in below.
           </p>
         )}
         <LoginForm next={sp.next ?? "/"} />

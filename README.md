@@ -95,3 +95,16 @@ npm run dev
 With no `POSTGRES_URL`, the app uses embedded PGlite under `.data/`, loaded
 from the same migrations. With no Supabase URL, sign-in is off, and
 **Upload GL file** posts the file straight to `/api/ingest-gl`.
+
+### Sign-in email (Supabase → Authentication → Emails)
+
+ReckIt signs people in with a code typed on the login page, or a link that
+only signs in when the button on the page it opens is clicked. That way, mail
+scanners such as Outlook Safe Links can't use up the one-time token by opening
+the link first. Use this body for both the **Magic Link** and **Confirm signup** templates:
+
+```html
+<h2>Sign in to ReckIt</h2>
+<p>Your sign-in code: <strong>{{ .Token }}</strong></p>
+<p>Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">open ReckIt and sign in</a>.</p>
+```
