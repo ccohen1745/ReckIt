@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Workbench design tokens. Colors come from the JLJ workbooks (lib/brand.ts)
+   plus a warm-paper neutral ramp. Use them in Tailwind as arbitrary values,
+   e.g. bg-[var(--canvas)] or text-[var(--muted)]. */
+:root {
+  --canvas: #f7f6f2;
+  --master: #fbfaf7;
+  --surface: #fff;
+  --line: #e6e4de;
+  --line-head: #eeede8;
+  --line-row: #f3f2ee;
+  --control: #d6d4cc;
+  --ink: #1b1f27;
+  --secondary: #4a4f59;
+  --muted: #6b6f78;
+  --faint: #8a8e96;
+  --disabled: #b5b8be;
+  --navy: #0f6e62;
+  --brand: var(--navy);
+  --navy-soft: #e6f3f0;
+  --navy-deep: #0a3f39;
+  --blue-2: #8cc5bc;
+  --good: #006100;
+  --good-bg: #e2efda;
+  --bad: #9c0006;
+  --bad-bg: #ffc7ce;
+  --warn: #8a6a1c;
+  --warn-bg: #fff2cc;
+  --amber: #e0a526;
+  --export: #4f8a4b;
+  --input-bg: #fffbea;
+  --input-fg: #0000ff;
+  --violet: #5b3f96;
+  --violet-bg: #efe9f8;
+}
+
+/* Deliberately light-only: the app is a working paper. */
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Every figure aligns like a ledger, wherever it appears. */
+table {
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+@layer components {
+  /* ---- surfaces ---- */
+  .card {
+    @apply shrink-0 overflow-x-auto rounded-[10px] border border-[var(--line)] bg-white;
+  }
+  .card-head {
+    @apply flex items-center gap-3 border-b border-[var(--line-head)] px-4 py-3 text-sm font-semibold;
+  }
+
+  /* ---- buttons: 32px, radius 8, 13px/500 ---- */
+  .btn {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--control)] bg-white px-3 text-[13px] font-medium text-[var(--ink)] transition-colors hover:bg-[#f6f5f1] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--navy)] bg-[var(--navy)] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#274680] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-export {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--export)] bg-[var(--export)] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#44793f] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-good {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#c6dcc0] bg-[var(--good-bg)] px-3 text-[13px] font-medium text-[var(--good)] transition-colors hover:bg-[#d6e8cb] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#f0b4bc] bg-white px-3 text-[13px] font-medium text-[var(--bad)] transition-colors hover:bg-[#fff1f3] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--line-row)] hover:text-[var(--ink)];
+  }
+  .btn-sm {
+    @apply h-7 px-2.5 text-xs;
+  }
+
+  /* ---- pills & chips ---- */
+  .pill {
+    @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-[3px] text-[11px] font-medium;
+  }
+  .pill-good {
+    @apply bg-[var(--good-bg)] text-[var(--good)];
+  }
+  .pill-bad {
+    @apply bg-[var(--bad-bg)] text-[var(--bad)];
+  }
+  .pill-warn {
+    @apply bg-[var(--warn-bg)] text-[var(--warn)];
+  }
+  .pill-navy {
+    @apply bg-[var(--navy-soft)] text-[var(--navy)];
+  }
+  .pill-muted {
+    @apply bg-[var(--line-row)] text-[var(--muted)];
+  }
+  .chip {
+    @apply inline-flex items-center whitespace-nowrap rounded px-1.5 py-px text-[11px] font-medium;
+  }
+
+  /* ---- tables ---- */
+  .tbl {
+    @apply w-full text-[13px];
+  }
+  .tbl thead tr {
+    @apply bg-[var(--line-row)] text-[11px] text-[var(--muted)];
+  }
+  .tbl th {
+    @apply px-3 py-2 text-left font-medium first:pl-4 last:pr-4;
+  }
+  .tbl td {
+    @apply px-3 py-1.5 first:pl-4 last:pr-4;
+  }
+  .tbl tbody tr {
+    @apply border-t border-[var(--line-row)];
+  }
+  .tbl thead + tbody tr:first-child {
+    @apply border-t-0;
+  }
+  .num {
+    @apply text-right font-mono text-xs whitespace-nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  th.num,
+  .tbl th.num {
+    @apply text-right font-sans text-[11px];
+  }
+
+  /* ---- inputs ---- */
+  .field {
+    @apply h-8 rounded-lg border border-[var(--control)] bg-white px-3 text-[13px] outline-none focus:border-[var(--navy)];
+  }
+  /* Workbook hardcode convention: pale yellow cell, blue figures. */
+  .input-cell {
+    @apply bg-[var(--input-bg)] text-[var(--input-fg)];
+  }
+
+  /* ---- labels ---- */
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--faint)];
+  }
+
+  /* ---- master–detail list item ---- */
+  .master-item {
+    @apply mx-2.5 mb-0.5 block cursor-pointer rounded-lg px-3 py-2.5 text-[var(--ink)] no-underline transition-colors hover:bg-white/70;
+  }
+  .master-item[aria-current="true"],
+  .master-item[data-selected="true"] {
+    @apply bg-white shadow-[0_0_0_1px_var(--control)];
+  }
+}

@@ -1,0 +1,125 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import type { EntityInfo } from "@/lib/entities";
+import { actionAddUser, actionRemoveUser, actionSetEntityName } from "./actions";
+
+export function EntityNames({ entities }: { entities: EntityInfo[] }) {
+  const [msg, setMsg] = useState("");
+  const [, start] = useTransition();
+  if (!entities.length) return <p className="text-sm text-[var(--faint)]">None yet — load a GL first.</p>;
+  return (
+    <div>
+      <table className="tbl text-sm">
+        <thead>
+          <tr>
+            <th className="w-28">Code</th>
+            <th>Display name</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entities.map((e) => (
+            <tr key={e.code}>
+              <td className="font-mono">{e.code}</td>
+              <td>
+                <input
+                  defaultValue={e.name}
+                  placeholder="e.g. Holdings LLC"
+                  aria-label={`Name for ${e.code}`}
+                  className="w-full max-w-sm rounded-md border border-[var(--control)] px-2 py-1"
+                  onBlur={(ev) => {
+                    const v = ev.target.value;
+                    if (v === e.name) return;
+                    start(async () => setMsg((await actionSetEntityName(e.code, v)).message));
+                  }}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {msg && <p className="mt-2 text-xs text-[var(--muted)]">{msg}</p>}
+    </div>
+  );
+}
+
+export function UserAccess({
+  me,
+  users,
+}: {
+  me: string;
+  users: { email: string; role: string; lastLoginAt: string | null }[];
+}) {
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"member" | "admin">("member");
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div>
+      <table className="tbl text-sm">
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Last sign-in</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.email}>
+              <td>{u.email}</td>
+              <td>{u.role}</td>
+              <td className="text-[var(--faint)]">
+                {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"}
+              </td>
+              <td className="text-right">
+                {u.email !== me && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={pending}
+                    onClick={() => start(async () => setMsg(await actionRemoveUser(u.email)))}
+                  >
+                    Remove
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          start(async () => {
+            const r = await actionAddUser(email, role);
+            setMsg(r);
+            if (r.ok) setEmail("");
+          });
+        }}
+      >
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(ev) => setEmail(ev.target.value)}
+          placeholder="name@company.com"
+          className="w-64 rounded-md border border-[var(--control)] px-2 py-1 text-sm"
+        />
+        <select
+          value={role}
+          onChange={(ev) => setRole(ev.target.value as "member" | "admin")}
+          className="rounded-md border border-[var(--control)] px-2 py-1 text-sm"
+        >
+          <option value="member">member</option>
+          <option value="admin">admin</option>
+        </select>
+        <button className="btn-primary" disabled={pending}>
+          Add user
+        </button>
+        {msg && <span className={`text-xs ${msg.ok ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>{msg.message}</span>}
+      </form>
+    </div>
+  );
+}

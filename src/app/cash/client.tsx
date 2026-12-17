@@ -1,0 +1,1298 @@
+"use client";
+
+import Link from "next/link";
+import Script from "next/script";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import type { EntityInfo } from "@/lib/entities";
+import {
+  DetailPane,
+  Empty,
+  MasterColumn,
+  MasterGroup,
+  MasterLink,
+  Page,
+  PageHeader,
+  Segmented,
+  Stats,
+  Workbench,
+} from "../ui/shell";
+import type { BookSuggestion, CashFeed, CashStatus, CashTxnRow } from "@/lib/plaid";
+import {
+  actionBookDetailed,
+  actionMarkBooked,
+  actionSuggest,
+  actionRemovePlaidItem,
+  actionSyncTransactions,
+  actionUpdateMapping,
+} from "./actions";
+
+const fmt = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => (n < 0 ? `(${fmt(-n)})` : fmt(n));
+const when = (s: string | null) =>
+  s ? new Date(s).toLocaleString("en-US", { timeZone: "America/New_York" }) + " ET" : null;
+
+// A deploy rotates the server-action ids a tab loaded before it — the next
+// click then rejects with one of these, which looks like the app crashing
+// mid-entry. Same pattern (and same reload guard key) as app/error.tsx; kept
+// deliberately narrow so plain connectivity failures still show as messages.
+const STALE_DEPLOY =
+  /failed to find server action|server action .* was not found|connection closed/i;
+
+/** Turn a rejected server-action call into a message. On the stale-deploy
+ *  signature, reload once to pick up the current build — the caller may
+ *  stash in-progress work first via the draft stash below. */
+function caughtAction(e: unknown, beforeReload?: () => void): { ok: false; message: string } {
+  const text = e instanceof Error ? e.message : String(e);
+  if (STALE_DEPLOY.test(text)) {
+    try {
+      const KEY = "reckit-stale-reload-at";
+      const last = Number(sessionStorage.getItem(KEY) ?? 0);
+      if (Date.now() - last >= 30_000) {
+        sessionStorage.setItem(KEY, String(Date.now()));
+        beforeReload?.();
+        window.location.reload();
+        return { ok: false, message: "The app was updated — reloading this tab…" };
+      }
+    } catch {
+      // sessionStorage unavailable — fall through to the plain message
+    }
+    return { ok: false, message: "This tab is on an old version — refresh the page, then retry." };
+  }
+  return { ok: false, message: text };
+}
+
+// The entry someone had typed when a stale-deploy reload hit: stashed just
+// before the reload, restored (once) when the page comes back, so "the app
+// updated underneath you" costs a reload and not the work.
+interface DraftStash {
+  txnId: string;
+  date: string;
+  memo: string;
+  cashJob: string;
+  lines: { account: string; job: string; description: string; amount: string }[];
+}
+const STASH_KEY = "reckit-cash-draft";
+function stashDraft(d: DraftStash) {
+  try {
+    sessionStorage.setItem(STASH_KEY, JSON.stringify(d));
+  } catch {
+    // best effort
+  }
+}
+/** Is there a stashed draft for this transaction? Peek only — TxnCard/TxnRow
+ *  use it to auto-open the form after the reload, and the form then consumes
+ *  the stash itself. */
+function hasStashedDraft(txnId: string): boolean {
+  try {
+    const raw = sessionStorage.getItem(STASH_KEY);
+    return raw != null && (JSON.parse(raw) as DraftStash).txnId === txnId;
+  } catch {
+    return false;
+  }
+}
+/** Read without consuming: the phone card and the table row both mount a
+ *  form for the same transaction (CSS hides one), and each must see the
+ *  stash. It is cleared explicitly on cancel or a successful draft. */
+function readStashedDraft(txnId: string): DraftStash | null {
+  try {
+    const raw = sessionStorage.getItem(STASH_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as DraftStash;
+    return d.txnId === txnId && Array.isArray(d.lines) ? d : null;
+  } catch {
+    return null;
+  }
+}
+function clearStashedDraft() {
+  try {
+    sessionStorage.removeItem(STASH_KEY);
+  } catch {
+    // nothing to clear
+  }
+}
+
+const STATUS: Record<CashStatus, { label: string; cls: string }> = {
+  booked: { label: "in GL ✓", cls: "bg-[var(--good-bg)] text-[var(--good)]" },
+  cleared: { label: "cleared ✓", cls: "bg-[var(--good-bg)] text-[var(--good)]" },
+  drafted: { label: "drafted", cls: "bg-[var(--navy-soft)] text-[var(--navy)]" },
+  open: { label: "not in GL", cls: "bg-[var(--warn-bg)] text-[var(--warn)]" },
+  unmapped: { label: "unmapped", cls: "bg-[var(--bad-bg)] text-[var(--bad)]" },
+};
+
+declare global {
+  interface Window {
+    Plaid?: {
+      create(opts: {
+        token: string;
+        onSuccess: (publicToken: string, metadata: { institution?: { name?: string } }) => void;
+        onExit?: () => void;
+      }): { open: () => void };
+    };
+  }
+}
+
+/** Narrow the feed to one entity's bank accounts (plus unassigned ones, so a
+ *  newly connected account can be given an entity) and recount. */
+function scopeFeed(feed: CashFeed, entity: string): CashFeed {
+  if (!entity) return feed;
+  const accounts = feed.accounts.filter((a) => a.entity === entity || !a.entity);
+  const ids = new Set(accounts.map((a) => a.accountId));
+  const txns = feed.txns.filter((t) => ids.has(t.accountId));
+  const counts = { booked: 0, cleared: 0, drafted: 0, open: 0, unmapped: 0 };
+  for (const t of txns) counts[t.status]++;
+  return { ...feed, accounts, txns, counts };
+}
+
+export function CashClient({
+  feed: all,
+  entity,
+  entities,
+}: {
+  feed: CashFeed;
+  /** The sidebar's entity: only its bank accounts (plus any not yet
+   *  assigned to an entity) and their transactions are shown. */
+  entity: string;
+  entities: EntityInfo[];
+}) {
+  const ENTITY_LIST = entities.map((e) => e.code);
+  const ENTITY_LABEL: Record<string, string> = Object.fromEntries(
+    entities.map((e) => [e.code, e.name]),
+  );
+  const feed = scopeFeed(all, entity);
+  const router = useRouter();
+  const [msg, setMsg] = useState("");
+  const [busy, startTransition] = useTransition();
+  const [connecting, setConnecting] = useState(false);
+  const sp = useSearchParams();
+
+  const [showHidden, setShowHidden] = useState(false);
+
+  // Hidden accounts are OUT of sight, not just greyed: no master entry, no
+  // transactions (the feed already drops them), and folded away in mapping.
+  const visible = feed.accounts.filter((a) => !a.ignored);
+  const hidden = feed.accounts.filter((a) => a.ignored);
+  const mappingRows = showHidden ? [...visible, ...hidden] : visible;
+
+  // Selection is URL state. ?acct= scopes the list to one bank account
+  // (absent or unknown = all of them) and ?only=open is the "needs booking"
+  // toggle. ?p= / ?e= ride along untouched. Thirteen accounts across two
+  // banks is a lot of feed to read when the question is "what moved through
+  // operating this week".
+  const acctParam = sp.get("acct") ?? "";
+  const selected = visible.find((a) => a.accountId === acctParam) ?? null;
+  const acctFilter = selected?.accountId ?? "";
+  const onlyOpen = sp.get("only") === "open";
+  const hrefWith = (patch: Record<string, string | null>) => {
+    const n = new URLSearchParams(sp.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v == null) n.delete(k);
+      else n.set(k, v);
+    }
+    const q = n.toString();
+    return q ? `?${q}` : "?";
+  };
+
+  const rows = feed.txns.filter(
+    (t) =>
+      (!onlyOpen || (t.status !== "booked" && t.status !== "cleared")) &&
+      (!acctFilter || t.accountId === acctFilter),
+  );
+  const toBook = (t: CashTxnRow) => t.status === "open" || t.status === "unmapped";
+  const toBookFor = (id: string) => feed.txns.filter((t) => t.accountId === id && toBook(t)).length;
+  const totalBalance = visible.reduce((s, a) => s + (a.balanceCurrent ?? 0), 0);
+  const byEntity = [
+    ...ENTITY_LIST,
+    ...Array.from(new Set(visible.map((a) => a.entity))).filter((e) => !ENTITY_LIST.includes(e)),
+  ]
+    .map((e) => ({ entity: e, accts: visible.filter((a) => a.entity === e) }))
+    .filter((g) => g.accts.length > 0);
+  // Pickers are scoped to the account's OWN entity — offering L0605 accounts
+  // for an L2031 bank account is how a mis-booking starts.
+  const cashFor = (entity: string) => feed.glAccounts.filter((g) => g.cash && g.entity === entity);
+
+  const connect = async () => {
+    setConnecting(true);
+    setMsg("");
+    try {
+      const r = await fetch("/api/plaid/link-token", { method: "POST" });
+      const body = (await r.json()) as { ok: boolean; link_token?: string; error?: string };
+      if (!body.ok || !body.link_token) throw new Error(body.error ?? "link token failed");
+      if (!window.Plaid) throw new Error("Plaid Link is still loading — try again in a second.");
+      window.Plaid
+        .create({
+          token: body.link_token,
+          onSuccess: (publicToken, metadata) => {
+            setMsg("Connecting accounts…");
+            void (async () => {
+              const res = await fetch("/api/plaid/exchange", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  public_token: publicToken,
+                  institution: metadata.institution?.name ?? "",
+                }),
+              });
+              const b = (await res.json()) as { ok: boolean; error?: string };
+              setMsg(b.ok ? "Bank connected." : b.error ?? "exchange failed");
+              setConnecting(false);
+              router.refresh();
+            })();
+          },
+          onExit: () => setConnecting(false),
+        })
+        .open();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+      setConnecting(false);
+    }
+  };
+
+  return (
+    <Page>
+      <Script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js" strategy="afterInteractive" />
+      {/* One datalist per entity — the offset boxes autocomplete off the
+          entity that owns the bank account. */}
+      {ENTITY_LIST.map((e) => (
+        <datalist key={e} id={`gl-accounts-${e}`}>
+          {feed.glAccounts
+            .filter((g) => g.entity === e)
+            .map((g) => (
+              <option key={g.account} value={g.account}>
+                {g.name}
+              </option>
+            ))}
+        </datalist>
+      ))}
+      {/* Job codes with their deal names — the picker matches on either, so
+          "Raleigh" finds B25101 without anyone remembering the code. */}
+      <datalist id="job-codes">
+        {feed.jobs.map((j) => (
+          <option key={j.code} value={j.code}>
+            {j.name}
+          </option>
+        ))}
+      </datalist>
+
+      <PageHeader
+        title="Cash & Banks"
+        subtitle={
+          <>
+            {entity ? `${entity}${ENTITY_LABEL[entity] ? ` · ${ENTITY_LABEL[entity]}` : ""} · ` : ""}
+            Last {feed.days} days
+            {feed.lastSync ? ` · synced ${when(feed.lastSync)} via Plaid` : ""}
+          </>
+        }
+        stats={
+          <Stats
+            items={[
+              { value: feed.counts.booked + feed.counts.cleared, label: "in the GL", tone: "var(--good)" },
+              { value: feed.counts.open + feed.counts.unmapped, label: "to book", tone: "var(--warn)" },
+            ]}
+          />
+        }
+        actions={
+          <>
+            {msg && <span className="max-w-md text-xs text-[var(--muted)]">{msg}</span>}
+            {feed.items.length > 0 && (
+              <button
+                onClick={() =>
+                  startTransition(async () => {
+                    const r = await actionSyncTransactions().catch((e) => caughtAction(e));
+                    setMsg(r.message);
+                  })
+                }
+                disabled={busy}
+                className="btn"
+              >
+                ↻ Sync now
+              </button>
+            )}
+            <button onClick={connect} disabled={connecting} className="btn-primary">
+              + Connect a bank
+            </button>
+          </>
+        }
+      />
+      <Workbench>
+        <MasterColumn max={300}>
+          {/* Balances (stored at sync — never a live call on render). A
+              master entry IS the filter — the natural gesture when you want
+              to know what moved through one account is to point at it. */}
+          <MasterLink
+            href={hrefWith({ acct: null })}
+            selected={!selected}
+            className="!mb-2 !mt-3 flex items-baseline justify-between"
+          >
+            <span className="text-[13px] font-semibold">All accounts</span>
+            <span className="font-mono text-xs">{fmt(totalBalance)}</span>
+          </MasterLink>
+          {visible.length === 0 && (
+            <p className="px-[22px] py-2 text-xs text-[var(--faint)]">
+              {feed.items.length === 0 ? "No banks connected yet." : "Every account is hidden."}
+            </p>
+          )}
+          {byEntity.map((g) => (
+            <div key={g.entity}>
+              <MasterGroup>
+                {g.entity}
+                {ENTITY_LABEL[g.entity] ? ` · ${ENTITY_LABEL[g.entity]}` : ""}
+              </MasterGroup>
+              {g.accts.map((a) => {
+                const n = toBookFor(a.accountId);
+                return (
+                  <MasterLink
+                    key={a.accountId}
+                    href={hrefWith({ acct: a.accountId })}
+                    selected={selected?.accountId === a.accountId}
+                    className="!py-2"
+                  >
+                    <span
+                      className="flex items-baseline gap-2"
+                      title={a.balanceAvailable != null ? `available ${fmt(a.balanceAvailable)}` : undefined}
+                    >
+                      <span className="flex-1 truncate text-[13px] font-medium">
+                        {a.name}
+                        {a.mask ? ` …${a.mask}` : ""}
+                      </span>
+                      <span className="font-mono text-xs">
+                        {a.balanceCurrent == null ? "—" : fmt(a.balanceCurrent)}
+                      </span>
+                    </span>
+                    <span className="flex gap-2 text-[11px] text-[var(--faint)]">
+                      <span className="font-mono">{a.glAccount || "not mapped"}</span>
+                      <span className="truncate">{a.institution}</span>
+                      {n > 0 && <span className="ml-auto whitespace-nowrap text-[var(--warn)]">{n} to book</span>}
+                    </span>
+                  </MasterLink>
+                );
+              })}
+            </div>
+          ))}
+        </MasterColumn>
+
+        <DetailPane className="flex flex-col gap-3.5">
+          {/* Transactions with GL status */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="m-0 text-lg font-semibold">
+              {selected ? `${selected.name}${selected.mask ? ` …${selected.mask}` : ""}` : `Transactions — last ${feed.days} days`}
+            </h2>
+            <span className="text-[13px] text-[var(--faint)]">
+              {rows.length} of {feed.txns.length}
+            </span>
+            <Segmented
+              className="ml-auto"
+              options={[
+                { href: hrefWith({ only: null }), label: "All", on: !onlyOpen },
+                { href: hrefWith({ only: "open" }), label: "Only what needs booking", on: onlyOpen },
+              ]}
+            />
+          </div>
+          {rows.length === 0 ? (
+            <Empty>
+              {feed.items.length === 0
+                ? "No banks connected yet — use “Connect a bank” above."
+                : acctFilter || onlyOpen
+                  ? // The feed has rows; this filter just does not.
+                    "Nothing matches the current filter."
+                  : feed.txns.length === 0
+                    ? // Plaid prepares an item's history asynchronously AFTER
+                      // linking, so the sync at connect time can legitimately
+                      // return nothing. Say so rather than looking broken.
+                      "Connected, but no transactions yet. Plaid prepares history in the background just after a bank is linked — hit “Sync now” (it also runs automatically each morning)."
+                    : "Everything in the window is already in the GL. ✓"}
+              {(acctFilter || onlyOpen) && (
+                <Link
+                  href={hrefWith({ acct: null, only: null })}
+                  scroll={false}
+                  className="ml-2 font-medium text-[var(--navy)] hover:underline"
+                >
+                  Clear filters
+                </Link>
+              )}
+            </Empty>
+          ) : (
+            <>
+              {/* Phone: one card per transaction — a six-column table on a
+                  375px screen is unreadable however much it scrolls. */}
+              <div className="space-y-2 md:hidden">
+                {rows.map((t) => (
+                  <TxnCard
+                    key={t.txnId}
+                    t={t}
+                    glAccounts={feed.glAccounts}
+                    jobs={feed.jobs}
+                    busy={busy}
+                    onMsg={setMsg}
+                    start={startTransition}
+                  />
+                ))}
+              </div>
+              <div className="card hidden md:block">
+                <table className="tbl min-w-[560px]">
+                  <thead>
+                    <tr>
+                      <th className="w-[70px]">Date</th>
+                      <th>Account</th>
+                      <th>Description</th>
+                      <th className="num">In / (Out)</th>
+                      <th>In the GL?</th>
+                      <th>Book it</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((t) => (
+                      <TxnRow
+                        key={t.txnId}
+                        t={t}
+                        glAccounts={feed.glAccounts}
+                        jobs={feed.jobs}
+                        busy={busy}
+                        onMsg={setMsg}
+                        start={startTransition}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <p className="m-0 text-xs leading-[18px] text-[var(--faint)]">
+            &ldquo;In the GL&rdquo; matches on the mapped cash account, the exact amount, and a date within a
+            few days — deliberately strict, since a false ✓ would hide a missing entry. Booking drafts a
+            balanced batch on Bookings; nothing posts to MRI from here.
+          </p>
+
+      {/* Account mapping */}
+      {feed.accounts.length > 0 && (
+        <section className="mt-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-sm font-semibold">
+              Bank accounts — name them, and map each to its GL cash account
+            </h2>
+            {hidden.length > 0 && (
+              <button
+                onClick={() => setShowHidden((v) => !v)}
+                className="btn btn-sm"
+              >
+                {showHidden ? "Hide" : "Show"} {hidden.length} hidden
+              </button>
+            )}
+          </div>
+          <div className="card hidden md:block">
+            <table className="tbl min-w-[720px]">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Entity</th>
+                  <th>GL cash account</th>
+                  <th>Default offset account</th>
+                  <th className="text-right">Hide / disconnect</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mappingRows.map((a) => {
+                  const save = (field: "glAccount" | "offsetAccount" | "ignored" | "entity" | "nickname", v: string) =>
+                    startTransition(async () => {
+                      const r = await actionUpdateMapping(a.accountId, field, v).catch((err) =>
+                        caughtAction(err),
+                      );
+                      setMsg(r.message);
+                    });
+                  return (
+                    <tr
+                      key={a.accountId}
+                      className={a.ignored ? "opacity-45" : ""}
+                    >
+                      <td>
+                        {/* Editable: "BUSINESS ANALYSIS" is the bank's idea of
+                            a name, not the controller's. Blank falls back to
+                            the bank's, so the box is never wrong, only unset. */}
+                        <input
+                          defaultValue={a.nickname}
+                          disabled={a.ignored}
+                          placeholder={a.bankName}
+                          title="Your name for this account — clear it to go back to the bank's name"
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v !== a.nickname) save("nickname", v);
+                          }}
+                          className="w-52 field input-cell h-7 px-2 text-xs disabled:opacity-50"
+                        />
+                        {/* What the bank calls it, kept as provenance — its
+                            legal name usually says which entity owns it. */}
+                        <div className="mt-0.5 text-[11px] text-[var(--faint)]">
+                          {a.mask ? `…${a.mask} · ` : ""}
+                          {a.subtype}
+                          {a.nickname && ` · ${a.bankName}`}
+                          {a.officialName && a.officialName !== a.bankName && ` · ${a.officialName}`}
+                        </div>
+                      </td>
+                      <td>
+                        <select
+                          defaultValue={a.entity}
+                          disabled={a.ignored}
+                          onChange={(e) => save("entity", e.target.value)}
+                          className="w-40 field input-cell h-7 px-2 text-xs disabled:opacity-50"
+                        >
+                          {!a.entity && <option value="">— choose entity —</option>}
+                          {ENTITY_LIST.map((e) => (
+                            <option key={e} value={e}>
+                              {e}
+                              {ENTITY_LABEL[e] ? ` · ${ENTITY_LABEL[e]}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        {/* Picked from the ledger, never typed — a mistyped
+                            account number would silently break GL matching. */}
+                        <select
+                          defaultValue={a.glAccount}
+                          disabled={a.ignored}
+                          onChange={(e) => save("glAccount", e.target.value)}
+                          className="w-64 field input-cell h-7 px-2 font-mono text-xs disabled:opacity-50"
+                        >
+                          <option value="">— not mapped —</option>
+                          {cashFor(a.entity).map((g) => (
+                            <option key={g.account} value={g.account}>
+                              {g.account} · {g.name}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          list={`gl-accounts-${a.entity}`}
+                          defaultValue={a.offsetAccount}
+                          disabled={a.ignored}
+                          placeholder="type or pick"
+                          onBlur={(e) => {
+                            const v = e.target.value.trim().split(" ")[0];
+                            if (v === a.offsetAccount) return;
+                            save("offsetAccount", v);
+                          }}
+                          className="w-40 field input-cell h-7 px-2 font-mono text-xs disabled:opacity-50"
+                        />
+                      </td>
+                      <td className="text-right">
+                        <label className="mr-3 inline-flex cursor-pointer items-center gap-1 text-xs text-[var(--muted)]">
+                          <input
+                            type="checkbox"
+                            checked={a.ignored}
+                            onChange={(e) => save("ignored", String(e.target.checked))}
+                            className="h-3.5 w-3.5 accent-[var(--navy)]"
+                          />
+                          hide
+                        </label>
+                        <button
+                          onClick={() => {
+                            if (!window.confirm(`Disconnect ${a.name}? Its synced transactions are removed too.`)) return;
+                            startTransition(async () => {
+                              const r = await actionRemovePlaidItem(a.itemId).catch((e) => caughtAction(e));
+                              setMsg(r.message);
+                            });
+                          }}
+                          className="text-xs text-[var(--bad)] hover:underline"
+                        >
+                          remove
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phone mapping: stacked, full-width controls. */}
+          <div className="space-y-2 md:hidden">
+            {mappingRows.map((a) => {
+              const save = (field: "glAccount" | "offsetAccount" | "ignored" | "entity" | "nickname", v: string) =>
+                startTransition(async () => {
+                  const r = await actionUpdateMapping(a.accountId, field, v).catch((err) =>
+                    caughtAction(err),
+                  );
+                  setMsg(r.message);
+                });
+              return (
+                <div
+                  key={a.accountId}
+                  className={`rounded-[10px] border border-[var(--line)] bg-white p-3 ${a.ignored ? "opacity-50" : ""}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <input
+                        defaultValue={a.nickname}
+                        disabled={a.ignored}
+                        placeholder={a.bankName}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== a.nickname) save("nickname", v);
+                        }}
+                        className="field input-cell block w-full px-2 text-sm font-medium disabled:opacity-50"
+                      />
+                      <div className="mt-0.5 text-[11px] text-[var(--faint)]">
+                        {a.mask ? `…${a.mask} · ` : ""}
+                        {a.subtype}
+                        {a.nickname && ` · ${a.bankName}`}
+                        {a.officialName && a.officialName !== a.bankName && ` · ${a.officialName}`}
+                      </div>
+                    </div>
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1 text-xs text-[var(--muted)]">
+                      <input
+                        type="checkbox"
+                        checked={a.ignored}
+                        onChange={(e) => save("ignored", String(e.target.checked))}
+                        className="h-4 w-4 accent-[var(--navy)]"
+                      />
+                      hide
+                    </label>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    <label className="block eyebrow">
+                      Entity
+                      <select
+                        defaultValue={a.entity}
+                        disabled={a.ignored}
+                        onChange={(e) => save("entity", e.target.value)}
+                        className="field input-cell mt-0.5 block w-full px-2 text-xs disabled:opacity-50"
+                      >
+                        {!a.entity && <option value="">— choose entity —</option>}
+                        {ENTITY_LIST.map((e) => (
+                          <option key={e} value={e}>
+                            {e}
+                            {ENTITY_LABEL[e] ? ` · ${ENTITY_LABEL[e]}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block eyebrow">
+                      GL cash account
+                      <select
+                        defaultValue={a.glAccount}
+                        disabled={a.ignored}
+                        onChange={(e) => save("glAccount", e.target.value)}
+                        className="field input-cell mt-0.5 block w-full px-2 font-mono text-xs disabled:opacity-50"
+                      >
+                        <option value="">— not mapped —</option>
+                        {cashFor(a.entity).map((g) => (
+                          <option key={g.account} value={g.account}>
+                            {g.account} · {g.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block eyebrow">
+                      Default offset
+                      <input
+                        list={`gl-accounts-${a.entity}`}
+                        defaultValue={a.offsetAccount}
+                        disabled={a.ignored}
+                        placeholder="type or pick"
+                        onBlur={(e) => {
+                          const v = e.target.value.trim().split(" ")[0];
+                          if (v !== a.offsetAccount) save("offsetAccount", v);
+                        }}
+                        className="field input-cell mt-0.5 block w-full px-2 font-mono text-xs disabled:opacity-50"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </DetailPane>
+      </Workbench>
+    </Page>
+  );
+}
+
+/** The entry form a bank line opens into: date, memo, and one or more offset
+ *  lines with account / job / description / amount. The cash side is fixed by
+ *  the bank; everything else is the controller's to shape, because a payment
+ *  often splits across jobs and an AP check's GL date is not its bank date. */
+function BookForm({
+  t,
+  glAccounts,
+  jobs,
+  busy,
+  onMsg,
+  start,
+  onDone,
+}: {
+  t: CashTxnRow;
+  glAccounts: CashFeed["glAccounts"];
+  jobs: CashFeed["jobs"];
+  busy: boolean;
+  onMsg: (s: string) => void;
+  start: (fn: () => void) => void;
+  onDone: () => void;
+}) {
+  // Restore what was typed if a stale-deploy reload interrupted this exact
+  // transaction; otherwise start fresh. Lazy initializers so the stash is
+  // read (and consumed) exactly once.
+  const [stash] = useState(() => readStashedDraft(t.txnId));
+  const [date, setDate] = useState(stash?.date ?? t.date);
+  const [memo, setMemo] = useState(stash?.memo ?? t.name.slice(0, 50));
+  const [cashJob, setCashJob] = useState(stash?.cashJob ?? "");
+  // The seed offset must never be the cash account itself — the bank side is
+  // already drawn from the bank, so prefilling the same account invites a
+  // DR X / CR X no-op that looks booked. Blank asks the question instead.
+  const seedOffset = t.defaultOffset && t.defaultOffset !== t.glAccount ? t.defaultOffset : "";
+  const [lines, setLines] = useState<
+    { account: string; job: string; description: string; amount: string }[]
+  >(
+    stash?.lines.length
+      ? stash.lines
+      : [
+          {
+            account: seedOffset,
+            job: "",
+            description: t.name.slice(0, 50),
+            amount: (-t.inflow).toFixed(2),
+          },
+        ],
+  );
+
+  // The ledger's accounts for THIS entity — a typed account that isn't among
+  // them is a typo, and a typo'd account is a JE that MRI will reject after
+  // the controller has already moved on.
+  const known = new Set(glAccounts.filter((g) => g.entity === t.entity).map((g) => g.account));
+  const jobName = (j: string) => jobs.find((x) => x.code === j.trim())?.name ?? "";
+  const unknownAccount = (a: string) => {
+    const v = a.trim().split(" ")[0];
+    return v.length > 0 && !known.has(v);
+  };
+  // The cash account offsetting itself with the same job books nothing —
+  // it would net to zero while reading as done. A different job is a real
+  // reclass and stays allowed; the server enforces the same line.
+  const selfCash = (l: { account: string; job: string }) =>
+    l.account.trim().split(" ")[0] === t.glAccount && l.job.trim() === cashJob.trim();
+  const hasNoop = lines.some(selfCash);
+
+  const target = Math.round(-t.inflow * 100) / 100; // what the offsets must total
+  const sum = Math.round(lines.reduce((s, l) => s + (parseFloat(l.amount) || 0), 0) * 100) / 100;
+  const outBy = Math.round((sum - target) * 100) / 100;
+  const balanced = Math.abs(outBy) < 0.005;
+
+  const set = (i: number, patch: Partial<(typeof lines)[number]>) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  // "Booked before as" is fetched when the form opens — per click, for one
+  // transaction — so rendering the page costs none of the history queries.
+  // null = still checking; [] = checked, nothing to offer.
+  const [suggest, setSuggest] = useState<BookSuggestion[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    actionSuggest(t.txnId)
+      .then((r) => {
+        if (alive) setSuggest(r.suggestions);
+      })
+      .catch(() => {
+        if (alive) setSuggest([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [t.txnId]);
+
+  // A chip fills the first line that still has no account (or the first
+  // line, if all are filled) — account, job, and description; the amount
+  // stays whatever the split says. Filling is all it does: the entry is
+  // still the controller's to balance and submit.
+  const applySuggestion = (sg: BookSuggestion) => {
+    setLines((ls) => {
+      const blank = ls.findIndex((l) => !l.account.trim());
+      const i = blank >= 0 ? blank : 0;
+      return ls.map((l, j) =>
+        j === i
+          ? { ...l, account: sg.account, job: sg.job, description: sg.description || l.description }
+          : l,
+      );
+    });
+    // A deal wire books its job on the cash line too — that is how wires
+    // post here (the deal's cash flows must roll up by job).
+    if (sg.cashJob && !cashJob.trim()) setCashJob(sg.cashJob);
+  };
+
+  // Draft-in-flight, for THIS form only (busy is page-wide): the button
+  // must read "Drafting…" rather than sit frozen while the server works.
+  const [drafting, setDrafting] = useState(false);
+
+
+
+  return (
+    <div className="rounded-[10px] border border-[var(--control)] bg-white p-3.5">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <label className="text-[11px] text-[var(--muted)]">
+          GL date
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="field input-cell mt-0.5 block h-8 w-full min-w-0 px-2 text-xs"
+          />
+          <span className="mt-0.5 block font-normal normal-case text-[var(--faint)]">
+            bank date {t.date}
+          </span>
+        </label>
+        <label className="text-[11px] text-[var(--muted)] sm:col-span-2">
+          <span className="flex items-baseline justify-between">
+            <span>Memo (the batch name — also the cash line&rsquo;s description)</span>
+            {memo.length >= 40 && (
+              <span className={`font-mono normal-case ${memo.length >= 50 ? "font-semibold text-[var(--bad)]" : "text-[var(--faint)]"}`}>
+                {memo.length}/50
+              </span>
+            )}
+          </span>
+          <input
+            value={memo}
+            maxLength={50}
+            onChange={(e) => setMemo(e.target.value.slice(0, 50))}
+            title="50 characters max (MRI's DESCRPN field)"
+            className="field input-cell mt-0.5 block h-8 w-full min-w-0 px-2 text-xs"
+          />
+        </label>
+      </div>
+
+      {/* The cash side — shown, not editable: the bank already decided it. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--master)] px-2 py-1.5 text-xs">
+        <span className="chip bg-[var(--line-row)] font-mono text-[10px] font-semibold text-[var(--secondary)]">
+          {t.entity}
+        </span>
+        <span className="font-mono">{t.glAccount}</span>
+        <span className="text-[var(--faint)]">cash — from the bank</span>
+        <input
+          list="job-codes"
+          value={cashJob}
+          onChange={(e) => setCashJob(e.target.value)}
+          placeholder="job (optional)"
+          title={jobName(cashJob) || undefined}
+          className="field input-cell h-7 w-28 px-1.5 font-mono text-[11px]"
+        />
+        {jobName(cashJob) && <span className="text-[10px] text-[var(--faint)]">{jobName(cashJob)}</span>}
+        <span className={`ml-auto font-mono font-semibold ${t.inflow < 0 ? "text-[var(--bad)]" : ""}`}>
+          {t.inflow >= 0 ? "DR " : "CR "}
+          {money(t.inflow)}
+        </span>
+      </div>
+
+      {/* How prior months booked money like this — click to fill. Shown
+          while checking, then chips or nothing. */}
+      {(suggest === null || suggest.length > 0) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-[var(--muted)]">
+            Booked before as
+          </span>
+          {suggest === null ? (
+            <span className="text-[11px] text-[var(--faint)]">checking prior months…</span>
+          ) : (
+            suggest.map((sg, i) => (
+              <button
+                key={i}
+                onClick={() => applySuggestion(sg)}
+                title={sg.why}
+                className="flex max-w-full items-center gap-1.5 rounded-md border border-[var(--blue-2)] bg-white px-2 py-1 text-xs hover:bg-[var(--navy-soft)]"
+              >
+                <span className="font-mono font-semibold text-[var(--navy)]">{sg.account}</span>
+                {sg.job && <span className="font-mono text-[10px] text-[var(--muted)]">{sg.job}</span>}
+                {sg.description && (
+                  <span className="max-w-[14rem] truncate text-[var(--secondary)]">{sg.description}</span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Offset lines — add as many as the payment needs. */}
+      <div className="mt-2 space-y-2">
+        {lines.map((l, i) => (
+          <div key={i} className="grid grid-cols-12 gap-1.5">
+            <input
+              list={`gl-accounts-${t.entity}`}
+              value={l.account}
+              onChange={(e) => set(i, { account: e.target.value })}
+              placeholder="account"
+              title={
+                unknownAccount(l.account)
+                  ? `${t.entity} has no such account`
+                  : selfCash(l)
+                    ? "This is the cash account itself — pick the account the money is for (or give it a different job for a reclass)"
+                    : undefined
+              }
+              className={`field input-cell h-8 min-w-0 col-span-7 px-2 font-mono text-xs sm:col-span-3 ${
+                unknownAccount(l.account)
+                  ? "!border-[var(--bad)]"
+                  : selfCash(l)
+                    ? "!border-[var(--amber)]"
+                    : ""
+              }`}
+            />
+            <input
+              list="job-codes"
+              value={l.job}
+              onChange={(e) => set(i, { job: e.target.value })}
+              placeholder="job"
+              title={jobName(l.job) || undefined}
+              className="field input-cell h-8 min-w-0 col-span-5 px-2 font-mono text-xs sm:col-span-2"
+            />
+            <input
+              value={l.description}
+              maxLength={50}
+              onChange={(e) => set(i, { description: e.target.value.slice(0, 50) })}
+              placeholder="description"
+              title={
+                l.description.length >= 40
+                  ? `${l.description.length}/50 — MRI caps descriptions at 50`
+                  : "50 characters max (MRI's DESCRPN field)"
+              }
+              className="field input-cell h-8 min-w-0 col-span-7 px-2 text-xs sm:col-span-4"
+            />
+            <input
+              value={l.amount}
+              onChange={(e) => set(i, { amount: e.target.value })}
+              inputMode="decimal"
+              placeholder="0.00"
+              className="field input-cell h-8 min-w-0 col-span-4 px-2 text-right font-mono text-xs sm:col-span-2"
+            />
+            <button
+              onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : ls))}
+              disabled={lines.length === 1}
+              title="Remove this line"
+              className="col-span-1 rounded-md text-xs text-[var(--faint)] hover:text-[var(--bad)] disabled:opacity-30"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          onClick={() =>
+            setLines((ls) => [
+              ...ls,
+              // A new split line starts at whatever is still unallocated.
+              { account: "", job: "", description: memo.slice(0, 50), amount: (-outBy).toFixed(2) },
+            ])
+          }
+          className="btn btn-sm"
+        >
+          + Split line
+        </button>
+        <span className={`text-xs font-medium ${balanced ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>
+          {balanced ? "balanced" : `out by ${outBy.toFixed(2)}`}
+        </span>
+        {lines.some((l) => unknownAccount(l.account)) && (
+          <span className="text-xs font-medium text-[var(--bad)]">
+            · account not on {t.entity}
+          </span>
+        )}
+        {hasNoop && (
+          <span className="text-xs font-medium text-[var(--warn)]">
+            · that line is the cash account itself — it would book nothing
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={() => {
+              clearStashedDraft();
+              onDone();
+            }}
+            className="btn-ghost"
+          >
+            cancel
+          </button>
+          <button
+            onClick={() =>
+              start(async () => {
+                setDrafting(true);
+                // A draft that outlives this deadline is not necessarily
+                // dead — the server may still land it — so the message says
+                // to CHECK, not to retry blind. A blind retry is safe
+                // anyway: the server refuses a second draft of the same
+                // bank line ("Already drafted as …").
+                const timeout = new Promise<{ ok: false; message: string }>((resolve) =>
+                  setTimeout(
+                    () =>
+                      resolve({
+                        ok: false,
+                        message:
+                          "Still working after 45s — check Bookings: if the draft landed, this row shows it after a refresh; if not, Draft entry again (duplicates are refused).",
+                      }),
+                    45_000,
+                  ),
+                );
+                const r = await Promise.race([
+                  actionBookDetailed(t.txnId, {
+                    date,
+                    memo,
+                    cashJob,
+                    lines: lines.map((l) => ({
+                      account: l.account,
+                      job: l.job,
+                      description: l.description,
+                      amount: parseFloat(l.amount) || 0,
+                    })),
+                  }).catch((e) =>
+                    caughtAction(e, () => stashDraft({ txnId: t.txnId, date, memo, cashJob, lines })),
+                  ),
+                  timeout,
+                ]);
+                setDrafting(false);
+                onMsg(r.message);
+                if (r.ok) {
+                  clearStashedDraft();
+                  onDone();
+                }
+              })
+            }
+            disabled={busy || !balanced || hasNoop}
+            title={
+              !balanced
+                ? "Lines must total the cash amount"
+                : hasNoop
+                  ? "An offset line is the cash account itself — pick the real account"
+                  : "Draft this entry"
+            }
+            className="btn-primary btn-sm"
+          >
+            {drafting ? "Drafting…" : "Draft entry"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** "Booked, just not findable" — the reconciliation escape hatch, with a
+ *  reason so next month's reader knows why the row is clear. */
+function ClearButton({
+  t,
+  busy,
+  onMsg,
+  start,
+}: {
+  t: CashTxnRow;
+  busy: boolean;
+  onMsg: (s: string) => void;
+  start: (fn: () => void) => void;
+}) {
+  if (t.manualBooked) {
+    return (
+      <button
+        onClick={() =>
+          start(async () => {
+            const r = await actionMarkBooked(t.txnId, false, "").catch((e) => caughtAction(e));
+            onMsg(r.message);
+          })
+        }
+        disabled={busy}
+        className="text-[11px] text-[var(--faint)] hover:text-[var(--ink)] hover:underline disabled:opacity-40"
+      >
+        undo clear
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={() => {
+        const note = window.prompt(
+          "Mark as already booked (it won't match by date — e.g. an AP check).\n\nOptional note:",
+          "AP check — booked on a different date",
+        );
+        if (note === null) return;
+        start(async () => {
+          const r = await actionMarkBooked(t.txnId, true, note).catch((e) => caughtAction(e));
+          onMsg(r.message);
+        });
+      }}
+      disabled={busy}
+      title="Already in the GL under a different date — clear it from the list"
+      className="btn btn-sm"
+    >
+      ✓ Mark booked
+    </button>
+  );
+}
+
+/** One transaction as a phone card: the figure and the status lead; booking
+ *  expands the full entry form in place. */
+function TxnCard({
+  t,
+  glAccounts,
+  jobs,
+  busy,
+  onMsg,
+  start,
+}: {
+  t: CashTxnRow;
+  glAccounts: CashFeed["glAccounts"];
+  jobs: CashFeed["jobs"];
+  busy: boolean;
+  onMsg: (s: string) => void;
+  start: (fn: () => void) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // Reopen after mount when a stale-deploy reload stashed this row's
+  // half-typed entry — the form restores it. An effect, not a lazy
+  // initializer: sessionStorage doesn't exist server-side, and a different
+  // first render is a hydration mismatch.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only, so this can't be a lazy initializer without a hydration mismatch; it fires for at most one row, once, after a stale-deploy reload
+    if (hasStashedDraft(t.txnId)) setOpen(true);
+  }, [t.txnId]);
+  const ui = STATUS[t.status];
+  const bookable = t.status === "open" && !t.pending;
+
+  return (
+    <div className="rounded-[10px] border border-[var(--line)] bg-white p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium">{t.name}</div>
+          <div className="mt-0.5 text-xs text-[var(--muted)]">
+            {t.date} · {t.accountLabel}
+            {t.entity && <span className="ml-1 font-mono text-[10px] text-[var(--faint)]">{t.entity}</span>}
+          </div>
+        </div>
+        <div className={`shrink-0 font-mono text-sm font-semibold ${t.inflow < 0 ? "text-[var(--bad)]" : ""}`}>
+          {money(t.inflow)}
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span className={`chip ${ui.cls}`}>{ui.label}</span>
+        {t.pending && (
+          <span className="chip bg-[var(--warn-bg)] text-[10px] font-semibold text-[var(--warn)]">pending</span>
+        )}
+        {t.detail && <span className="truncate text-[10px] text-[var(--faint)]">{t.detail}</span>}
+      </div>
+      {(bookable || t.manualBooked) && (
+        <div className="mt-2 flex items-center gap-2">
+          {bookable && (
+            <button
+              onClick={() => setOpen((v) => !v)}
+              className="btn-primary btn-sm"
+            >
+              {open ? "Close" : "Book…"}
+            </button>
+          )}
+          <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />
+        </div>
+      )}
+      {open && bookable && (
+        <div className="mt-2">
+          <BookForm
+            t={t}
+            glAccounts={glAccounts}
+            jobs={jobs}
+            busy={busy}
+            onMsg={onMsg}
+            start={start}
+            onDone={() => setOpen(false)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One bank line on the desktop table; "Book…" opens the entry form as a
+ *  full-width row underneath, so the split has room to breathe. */
+function TxnRow({
+  t,
+  glAccounts,
+  jobs,
+  busy,
+  onMsg,
+  start,
+}: {
+  t: CashTxnRow;
+  glAccounts: CashFeed["glAccounts"];
+  jobs: CashFeed["jobs"];
+  busy: boolean;
+  onMsg: (s: string) => void;
+  start: (fn: () => void) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // Reopen after mount when a stale-deploy reload stashed this row's
+  // half-typed entry — the form restores it. An effect, not a lazy
+  // initializer: sessionStorage doesn't exist server-side, and a different
+  // first render is a hydration mismatch.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only, so this can't be a lazy initializer without a hydration mismatch; it fires for at most one row, once, after a stale-deploy reload
+    if (hasStashedDraft(t.txnId)) setOpen(true);
+  }, [t.txnId]);
+  const ui = STATUS[t.status];
+  const bookable = t.status === "open" && !t.pending;
+
+  return (
+    <>
+      <tr className={open && bookable ? "bg-[var(--master)]" : undefined}>
+        <td className="whitespace-nowrap font-mono text-xs">{t.date}</td>
+        <td className="whitespace-nowrap text-xs text-[var(--muted)]">
+          {t.accountLabel}
+          {t.entity && <span className="ml-1 font-mono text-[10px] text-[var(--faint)]">{t.entity}</span>}
+        </td>
+        <td className="max-w-xs truncate" title={t.name}>
+          {t.name}
+          {t.pending && (
+            <span className="ml-1.5 chip bg-[var(--warn-bg)] text-[10px] font-semibold text-[var(--warn)]">pending</span>
+          )}
+        </td>
+        <td className={`num ${t.inflow < 0 ? "text-[var(--bad)]" : ""}`}>
+          {money(t.inflow)}
+        </td>
+        <td>
+          <span className={`chip ${ui.cls}`}>{ui.label}</span>
+          {t.detail && (
+            <div className="mt-0.5 max-w-[200px] truncate text-[10px] text-[var(--faint)]" title={t.detail}>
+              {t.detail}
+            </div>
+          )}
+        </td>
+        <td>
+          {bookable || t.manualBooked ? (
+            <div className="flex items-center gap-1.5">
+              {bookable && (
+                <button
+                  onClick={() => setOpen((v) => !v)}
+                  className="btn-primary btn-sm"
+                >
+                  {open ? "Close" : "Book…"}
+                </button>
+              )}
+              <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />
+            </div>
+          ) : (
+            <span className="text-xs text-[var(--disabled)]">—</span>
+          )}
+        </td>
+      </tr>
+      {open && bookable && (
+        <tr className="bg-[var(--master)]">
+          {/* w-0 + min-w-full: the form must not widen the table. Without it
+              the grid's intrinsic width becomes the table's, and every row
+              above inherits a horizontal scrollbar. */}
+          <td colSpan={6} className="!pb-4">
+            <div className="w-0 min-w-full">
+              <BookForm
+                t={t}
+                glAccounts={glAccounts}
+                jobs={jobs}
+                busy={busy}
+                onMsg={onMsg}
+                start={start}
+                onDone={() => setOpen(false)}
+              />
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
