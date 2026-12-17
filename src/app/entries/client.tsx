@@ -255,7 +255,7 @@ export function EntriesClient({
                 { href: href({ tab: null, je: null, pl: null }), label: "Batches", on: tab === "batches" },
                 {
                   href: href({ tab: "posted", je: null, pl: null }),
-                  label: "Posted log · MRI",
+                  label: "In MRI GL (read-only)",
                   on: tab === "posted",
                 },
               ]}
@@ -284,10 +284,15 @@ export function EntriesClient({
             <>
               <MasterGroup>
                 <span className="flex justify-between">
-                  <span>Manual JEs posted in MRI (Src CC)</span>
+                  <span>Manual JEs in the MRI GL export (Src CC)</span>
                   <span className="font-mono tracking-normal">{posted.length}</span>
                 </span>
               </MasterGroup>
+              <p className="px-[22px] pb-2 text-[11px] leading-4 text-[var(--faint)]">
+                Read from this morning&apos;s MRI GL export, not made in {"ReckIt"}. Whoever
+                uploaded them to MRI (another app or a person), they are MRI&apos;s posted
+                entries. Use one as a template for a new booking.
+              </p>
               {posted.length === 0 && (
                 <p className="px-[22px] py-3 text-xs text-[var(--faint)]">Nothing posted in this period yet.</p>
               )}
