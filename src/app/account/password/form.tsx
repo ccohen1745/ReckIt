@@ -6,7 +6,7 @@ import { changePassword } from "./actions";
 const input =
   "w-full rounded-lg border border-[var(--line)] px-3 py-2 text-sm outline-none focus:border-[var(--brand)]";
 
-export function PasswordForm() {
+export function PasswordForm({ next = "/" }: { next?: string }) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function PasswordForm() {
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await changePassword(pw, pw2);
+          const r = await changePassword(pw, pw2, next);
           if (r) setMsg(r.message);
         });
       }}

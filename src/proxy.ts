@@ -31,7 +31,9 @@ export async function proxy(req: NextRequest) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ ok: false, error: "Change your password first" }, { status: 403 });
       }
-      return NextResponse.redirect(new URL("/account/password", publicOrigin(req)));
+      const to = new URL("/account/password", publicOrigin(req));
+      to.searchParams.set("next", path + req.nextUrl.search);
+      return NextResponse.redirect(to);
     }
     return res;
   }

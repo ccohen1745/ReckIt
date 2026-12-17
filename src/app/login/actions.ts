@@ -25,7 +25,11 @@ export async function signIn(email: string, password: string, next: string): Pro
   }
   const { markLogin } = await import("@/lib/users");
   await markLogin(e).catch(() => {});
-  redirect(data.user.user_metadata?.must_change_password ? "/account/password" : safePath(next));
+  redirect(
+    data.user.user_metadata?.must_change_password
+      ? `/account/password?next=${encodeURIComponent(safePath(next))}`
+      : safePath(next),
+  );
 }
 
 /** Email a password-reset link. Same reply whoever asks, so the form can't

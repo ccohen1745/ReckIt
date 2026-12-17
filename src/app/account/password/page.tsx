@@ -4,7 +4,12 @@ import { PasswordForm } from "./form";
 
 export const metadata = { title: `Change password · ${BRAND.name}` };
 
-export default async function ChangePasswordPage() {
+export default async function ChangePasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
   const sb = await supabaseServer();
   const { data } = await sb.auth.getUser();
   const forced = !!data.user?.user_metadata?.must_change_password;
@@ -17,7 +22,7 @@ export default async function ChangePasswordPage() {
             ? `Welcome, ${data.user?.email}. Choose your own password to replace the temporary one.`
             : `Choose a new password for ${data.user?.email ?? "your account"}.`}
         </p>
-        <PasswordForm />
+        <PasswordForm next={next ?? "/"} />
       </div>
     </div>
   );
