@@ -151,17 +151,13 @@ declare global {
  *  accounts were decided ("not ours"), so they never count. */
 const needsMap = (a: CashAccountRow) => !a.ignored && (!a.entity || !a.glAccount);
 
-/** Narrow the feed to one entity's bank accounts and their transactions,
- *  and recount. Accounts with no entity yet are NOT mixed in — they live in
- *  the "Unmapped accounts" banner, visible from every entity. */
+/** Narrow the feed's account list to one entity's bank accounts. The
+ *  transactions (and counts) already arrive scoped — the server filters them.
+ *  Accounts with no entity yet are NOT mixed in — they live in the
+ *  "Unmapped accounts" banner, visible from every entity. */
 function scopeFeed(feed: CashFeed, entity: string): CashFeed {
   if (!entity) return feed;
-  const accounts = feed.accounts.filter((a) => a.entity === entity);
-  const ids = new Set(accounts.map((a) => a.accountId));
-  const txns = feed.txns.filter((t) => ids.has(t.accountId));
-  const counts = { booked: 0, cleared: 0, drafted: 0, open: 0, unmapped: 0 };
-  for (const t of txns) counts[t.status]++;
-  return { ...feed, accounts, txns, counts };
+  return { ...feed, accounts: feed.accounts.filter((a) => a.entity === entity) };
 }
 
 /** GL accounts as picker options: the entity's cash accounts (10xx/11xx)
@@ -241,10 +237,13 @@ export function CashClient({
   // (absent or unknown = all of them) and ?only=open is the "needs booking"
   // toggle. ?map=1 opens the mapping panel; ?scope=all shows every entity.
   // ?p= / ?e= ride along untouched.
-  const acctParam = sp.get("acct") ?? "";
-  const selected = visible.find((a) => a.accountId === acctParam) ?? null;
-  const acctFilter = selected?.accountId ?? "";
-  const onlyOpen = sp.get("only") === "open";
+  // Transaction filters — all URL state, all applied on the server, so they
+  // survive Load more, refresh and a shared link.
+  const acctIds = (sp.get("acct") ?? "").split(",").filter(Boolean);
+  const selected = acctIds.length === 1 ? (visible.find((a) => a.accountId === acctIds[0]) ?? null) : null;
+  const statusParam = sp.get("status") ?? (sp.get("only") === "open" ? "tobook" : "");
+  const anyFilter =
+    acctIds.length > 0 || !!sp.get("q") || !!sp.get("min") || !!sp.get("max") || !!statusParam;
   const panelOpen = sp.get("map") === "1";
   const hrefWith = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp.toString());
@@ -284,11 +283,21 @@ export function CashClient({
     router.push(hrefWith({ map: null }), { scroll: false });
   };
 
-  const rows = feed.txns.filter(
-    (t) =>
-      (!onlyOpen || (t.status !== "booked" && t.status !== "cleared")) &&
-      (!acctFilter || t.accountId === acctFilter),
-  );
+  const rows = feed.txns;
+  // "Load more": how far back the bank's stored history goes for the
+  // accounts in view — past that, another 30 days would show nothing new.
+  const inView = acctIds.length ? visible.filter((a) => acctIds.includes(a.accountId)) : visible;
+  const starts = inView.map((a) => feed.historyStart[a.accountId]).filter(Boolean).sort();
+  const historyStart = starts[0] ?? "";
+  const exhausted = !historyStart || feed.since <= historyStart;
+  // A login linked before we asked Plaid for two years got ~90 days.
+  const shortHistory = inView.some((a) => {
+    const first = feed.historyStart[a.accountId];
+    const linked = feed.linkedAt[a.itemId];
+    if (!first || !linked) return false;
+    const span = (new Date(linked).getTime() - new Date(`${first}T00:00:00Z`).getTime()) / 86_400_000;
+    return span < 100;
+  });
   const toBook = (t: CashTxnRow) => t.status === "open" || t.status === "unmapped";
   const toBookFor = (id: string) => feed.txns.filter((t) => t.accountId === id && toBook(t)).length;
   const totalBalance = visible.reduce((s, a) => s + (a.balanceCurrent ?? 0), 0);
@@ -446,7 +455,7 @@ export function CashClient({
               to know what moved through one account is to point at it. */}
           <MasterLink
             href={hrefWith({ acct: null })}
-            selected={!selected}
+            selected={acctIds.length === 0}
             className="!mb-2 !mt-3 flex items-baseline justify-between"
           >
             <span className="text-[13px] font-semibold">
@@ -587,24 +596,29 @@ export function CashClient({
           {/* Transactions with GL status */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="m-0 text-lg font-semibold">
-              {selected ? `${selected.name}${selected.mask ? ` …${selected.mask}` : ""}` : `Transactions — last ${feed.days} days`}
+              {selected ? `${selected.name}${selected.mask ? ` …${selected.mask}` : ""}` : "Transactions"}
+              <span className="ml-2 text-[13px] font-normal text-[var(--faint)]">last {feed.days} days</span>
             </h2>
             <span className="text-[13px] text-[var(--faint)]">
-              {rows.length} of {feed.txns.length}
+              {anyFilter ? `${rows.length} of ${feed.scopedTotal}` : rows.length}
             </span>
-            <Segmented
-              className="ml-auto"
-              options={[
-                { href: hrefWith({ only: null }), label: "All", on: !onlyOpen },
-                { href: hrefWith({ only: "open" }), label: "Only what needs booking", on: onlyOpen },
-              ]}
-            />
           </div>
+          <TxnFilters
+            key={sp.toString()}
+            accounts={visible}
+            acctIds={acctIds}
+            q={sp.get("q") ?? ""}
+            min={sp.get("min") ?? ""}
+            max={sp.get("max") ?? ""}
+            status={statusParam}
+            anyFilter={anyFilter}
+            go={(patch) => router.replace(hrefWith(patch), { scroll: false })}
+          />
           {rows.length === 0 ? (
             <Empty>
               {all.items.length === 0
                 ? "No banks connected yet — use “Connect a bank” above."
-                : acctFilter || onlyOpen
+                : anyFilter
                   ? // The feed has rows; this filter just does not.
                     "Nothing matches the current filter."
                   : visible.length === 0 && entity
@@ -615,9 +629,9 @@ export function CashClient({
                         // return nothing. Say so rather than looking broken.
                         "Connected, but no transactions yet. Plaid prepares history in the background just after a bank is linked — hit “Sync now” (it also runs automatically each morning)."
                       : "Everything in the window is already in the GL. ✓"}
-              {(acctFilter || onlyOpen) && (
+              {anyFilter && (
                 <Link
-                  href={hrefWith({ acct: null, only: null })}
+                  href={hrefWith({ acct: null, only: null, q: null, min: null, max: null, status: null })}
                   scroll={false}
                   className="ml-2 font-medium text-[var(--navy)] hover:underline"
                 >
@@ -672,6 +686,32 @@ export function CashClient({
                 </table>
               </div>
             </>
+          )}
+          {all.items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-3 py-1 text-xs text-[var(--muted)]">
+              {exhausted || feed.days >= 730 ? (
+                <span>
+                  {historyStart
+                    ? `No older transactions from the bank (history starts ${historyStart}).`
+                    : "No transactions stored for these accounts yet."}
+                  {shortHistory &&
+                    " This login was linked when Plaid gave about 90 days of history; logins connected from now on get up to two years — reconnect the bank to pull more."}
+                </span>
+              ) : (
+                <Link
+                  href={hrefWith({ days: String(Math.min(feed.days + 30, 730)) })}
+                  scroll={false}
+                  className="btn hover:no-underline"
+                >
+                  Load more (30 more days)
+                </Link>
+              )}
+              {feed.days > 30 && (
+                <Link href={hrefWith({ days: null })} scroll={false} className="text-[var(--faint)] hover:underline">
+                  back to 30 days
+                </Link>
+              )}
+            </div>
           )}
           <p className="m-0 text-xs leading-[18px] text-[var(--faint)]">
             &ldquo;In the GL&rdquo; matches on the mapped entity and cash account, the exact amount, and a date
@@ -1156,14 +1196,14 @@ function MapRow({
               <span
                 key={`${s.entity}|${s.glAccount}|${s.source}`}
                 title={s.why}
-                className="flex max-w-full items-center gap-1.5 rounded-md border border-[var(--blue-2)] bg-white py-0.5 pl-1.5 pr-0.5 text-xs"
+                className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-[var(--blue-2)] bg-white py-0.5 pl-1.5 pr-0.5 text-xs"
               >
                 <span className={`chip text-[10px] font-semibold ${SRC[s.source]}`}>{s.label}</span>
                 <span className="font-mono font-semibold text-[var(--navy)]">{s.entity}</span>
                 <span className="max-w-[12rem] truncate text-[var(--secondary)]">{entityLabel[s.entity] || ""}</span>
                 {s.glAccount ? (
                   <>
-                    <span className="font-mono">{s.glAccount}</span>
+                    <span className="whitespace-nowrap font-mono">{s.glAccount}</span>
                     <span className="max-w-[12rem] truncate text-[var(--faint)]">{s.glName}</span>
                   </>
                 ) : (
@@ -1741,7 +1781,7 @@ function TxnRow({
         <td>
           {t.status === "unmapped" ? (
             <button onClick={onMap} className="btn btn-sm !border-[var(--bad)] !text-[var(--bad)]">
-              Map account…
+              Map…
             </button>
           ) : bookable || t.manualBooked ? (
             <div className="flex items-center gap-1.5">
@@ -1781,5 +1821,150 @@ function TxnRow({
         </tr>
       )}
     </>
+  );
+}
+
+const STATUS_FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "Any status" },
+  { value: "tobook", label: "Needs booking" },
+  { value: "open", label: "Not in GL" },
+  { value: "unmapped", label: "Unmapped account" },
+  { value: "drafted", label: "Drafted" },
+  { value: "booked", label: "In GL ✓" },
+  { value: "cleared", label: "Cleared ✓" },
+];
+
+/** The transaction query bar: bank accounts (searchable, several at once),
+ *  payee / amount search, an amount range and a status. Everything lands in
+ *  the URL and the server does the filtering. */
+function TxnFilters({
+  accounts,
+  acctIds,
+  q: q0,
+  min: min0,
+  max: max0,
+  status,
+  anyFilter,
+  go,
+}: {
+  accounts: CashAccountRow[];
+  acctIds: string[];
+  q: string;
+  min: string;
+  max: string;
+  status: string;
+  anyFilter: boolean;
+  go: (patch: Record<string, string | null>) => void;
+}) {
+  const [q, setQ] = useState(q0);
+  const [min, setMin] = useState(min0);
+  const [max, setMax] = useState(max0);
+  const label = (a: CashAccountRow) => `${a.name}${a.mask ? ` …${a.mask}` : ""}`;
+  const options: ComboOption[] = accounts
+    .filter((a) => !acctIds.includes(a.accountId))
+    .map((a) => ({
+      value: a.accountId,
+      code: a.mask ? `…${a.mask}` : "",
+      label: a.name,
+      hint: [a.entity, a.institution, a.officialName !== a.name ? a.officialName : "", a.bankName !== a.name ? a.bankName : ""]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+  const submit = () =>
+    go({
+      q: q.trim() || null,
+      min: min.trim() || null,
+      max: max.trim() || null,
+    });
+  const field = "field input-cell h-8 px-2 text-xs";
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {acctIds.map((id) => {
+        const a = accounts.find((x) => x.accountId === id);
+        return (
+          <span
+            key={id}
+            className="flex h-8 items-center gap-1 rounded-lg border border-[var(--blue-2)] bg-[var(--navy-soft)] pl-2 pr-1 text-xs text-[var(--navy)]"
+          >
+            {a ? label(a) : "account not in view"}
+            <button
+              type="button"
+              aria-label="Remove account filter"
+              onClick={() => go({ acct: acctIds.filter((x) => x !== id).join(",") || null })}
+              className="px-1 text-[var(--muted)] hover:text-[var(--bad)]"
+            >
+              ✕
+            </button>
+          </span>
+        );
+      })}
+      {options.length > 0 && (
+        <SearchCombo
+          options={options}
+          value=""
+          placeholder={acctIds.length ? "+ account" : "All bank accounts"}
+          searchPlaceholder="Search name, bank, official name or last 4…"
+          ariaLabel="Filter by bank account"
+          onPick={(v) => v && go({ acct: [...acctIds, v].join(",") })}
+          className="!h-8 w-44"
+        />
+      )}
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onBlur={() => q.trim() !== q0 && submit()}
+        placeholder="Search payee or amount (1,250.00)"
+        aria-label="Search payee, description or amount"
+        className={`${field} w-56`}
+      />
+      <input
+        value={min}
+        onChange={(e) => setMin(e.target.value)}
+        onBlur={() => min.trim() !== min0 && submit()}
+        inputMode="decimal"
+        placeholder="min $"
+        aria-label="Minimum amount"
+        className={`${field} w-20 text-right font-mono`}
+      />
+      <input
+        value={max}
+        onChange={(e) => setMax(e.target.value)}
+        onBlur={() => max.trim() !== max0 && submit()}
+        inputMode="decimal"
+        placeholder="max $"
+        aria-label="Maximum amount"
+        className={`${field} w-20 text-right font-mono`}
+      />
+      <select
+        value={status}
+        onChange={(e) => go({ status: e.target.value || null, only: null })}
+        aria-label="Status"
+        className={`${field} w-36`}
+      >
+        {STATUS_FILTERS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="btn btn-sm">
+        Search
+      </button>
+      {anyFilter && (
+        <button
+          type="button"
+          onClick={() => go({ acct: null, q: null, min: null, max: null, status: null, only: null })}
+          className="text-xs text-[var(--faint)] hover:text-[var(--ink)] hover:underline"
+        >
+          clear
+        </button>
+      )}
+    </form>
   );
 }

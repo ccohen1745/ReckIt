@@ -198,7 +198,7 @@ export function SearchCombo({
             width: pos.width,
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
           }}
-          className="z-50 overflow-hidden rounded-lg border border-[var(--line)] bg-white text-[13px] text-[var(--ink)] shadow-xl"
+          className="z-50 overflow-hidden rounded-lg border border-[var(--line)] bg-white text-left text-[13px] font-normal normal-case tracking-normal text-[var(--ink)] shadow-xl"
         >
           <input
             ref={input}

@@ -68,6 +68,9 @@ export async function createLinkToken(): Promise<string> {
     client_name: BRAND.name,
     user: { client_user_id: BRAND.slug },
     products: ["transactions"],
+    // The most history Plaid will pull for a NEW login (it defaults to 90
+    // days, and an existing login keeps whatever it got at link time).
+    transactions: { days_requested: 730 },
     country_codes: ["US"],
     language: "en",
   });
@@ -302,7 +305,59 @@ export interface CashFeed {
   items: { itemId: string; institution: string }[];
   lastSync: string | null;
   days: number;
+  /** First day of the window (YYYY-MM-DD). */
+  since: string;
+  /** Status counts over the entity scope — before the account / text /
+   *  amount / status filters, so the header stats don't move as you search. */
   counts: { booked: number; cleared: number; drafted: number; open: number; unmapped: number };
+  /** Rows in the entity scope before those filters; `txns` is after. */
+  scopedTotal: number;
+  /** Oldest stored bank line per account (YYYY-MM-DD) — where the bank's
+   *  history starts, for "Load more". */
+  historyStart: Record<string, string>;
+  /** When each bank login was linked (ISO), by itemId. */
+  linkedAt: Record<string, string>;
+}
+
+/** Server-side filters for the transaction list (and the Claude connector).
+ *  All optional; they combine. */
+export interface CashTxnFilter {
+  /** Only bank accounts mapped to this entity. */
+  entity?: string;
+  /** Only these bank accounts. */
+  accountIds?: string[];
+  /** Payee/description words, or an amount ("1,250", "1250.00", "$-412.33"). */
+  q?: string;
+  /** Absolute-amount range, inclusive. */
+  min?: number;
+  max?: number;
+  /** One status, or "tobook" (= not booked / cleared). */
+  status?: CashStatus | "tobook";
+}
+
+/** Does a bank line pass the text / amount / status filters? */
+function passes(r: CashTxnRow, f: CashTxnFilter): boolean {
+  const abs = Math.abs(r.inflow);
+  if (f.min != null && Number.isFinite(f.min) && abs < f.min - 0.005) return false;
+  if (f.max != null && Number.isFinite(f.max) && abs > f.max + 0.005) return false;
+  if (f.status === "tobook" ? r.status === "booked" || r.status === "cleared" : f.status && r.status !== f.status) {
+    return false;
+  }
+  const q = (f.q ?? "").trim();
+  if (!q) return true;
+  // An amount? "1,250" matches 1,250.xx; "1250.00" matches to the cent.
+  const m = /^\(?\$?\s*-?\s*\$?([\d,]+)(\.(\d{1,2}))?\)?$/.exec(q);
+  if (m) {
+    const whole = Number(m[1].replace(/,/g, ""));
+    const hit = m[2] != null ? Math.abs(abs - Number(`${whole}.${m[3]}`)) < 0.005 : Math.floor(abs + 1e-9) === whole;
+    if (hit) return true;
+  }
+  const hay = `${r.name} ${r.accountLabel} ${r.detail}`.toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w));
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -354,34 +409,45 @@ function nameOverlap(a: Set<string>, b: Set<string>): number {
  * would hide a missing entry, which is the one error this page exists to
  * prevent.
  */
-export async function getCashFeed(days = 30): Promise<CashFeed> {
+export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promise<CashFeed> {
   const db = await getDb();
   const since = new Date();
   since.setDate(since.getDate() - days);
   const sinceStr = iso(since);
 
-  const [items, accounts] = await Promise.all([
+  const [items, accounts, starts] = await Promise.all([
     db.select().from(plaidItems),
     db.select().from(plaidAccounts),
+    db
+      .select({ accountId: plaidTxns.accountId, first: sql<string>`min(${plaidTxns.date})` })
+      .from(plaidTxns)
+      .groupBy(plaidTxns.accountId),
   ]);
   const instOf = new Map(items.map((i) => [i.itemId, i.institution]));
   const acctOf = new Map(accounts.map((a) => [a.accountId, a]));
 
   // Ignored accounts (other entities' books under the same bank login) stay
   // out of the feed entirely — otherwise 11 accounts of noise bury the work.
-  const liveIds = new Set(accounts.filter((a) => !a.ignored).map((a) => a.accountId));
-  const allTxns = await db
-    .select()
-    .from(plaidTxns)
-    .where(gte(plaidTxns.date, sinceStr))
-    .orderBy(desc(plaidTxns.date), desc(plaidTxns.id));
-  const txns = allTxns.filter((t) => liveIds.has(t.accountId));
+  // The entity scope is applied in the query: GL matching never crosses
+  // entities, so leaving other entities' lines out cannot change a status.
+  const liveIds = accounts
+    .filter((a) => !a.ignored && (!filter.entity || a.entity === filter.entity))
+    .map((a) => a.accountId);
+  const txns = liveIds.length
+    ? await db
+        .select()
+        .from(plaidTxns)
+        .where(and(gte(plaidTxns.date, sinceStr), inArray(plaidTxns.accountId, liveIds)))
+        .orderBy(desc(plaidTxns.date), desc(plaidTxns.id))
+    : [];
 
   // --- the GL side: one query over the mapped cash accounts in the window ---
   // (entity, account) pairs — NOT account alone. The same 1035-xxxx number
   // exists on more than one entity's books, so matching by number would let
   // an L2031 posting "prove" an L0605 bank line.
-  const mapped = accounts.filter((a) => !a.ignored && a.glAccount);
+  const mapped = accounts.filter(
+    (a) => !a.ignored && a.glAccount && (!filter.entity || a.entity === filter.entity),
+  );
   const cashAccounts = [...new Set(mapped.map((a) => a.glAccount))];
   const cashEntities = [...new Set(mapped.map((a) => a.entity))];
   const sinceKey = since.getFullYear() * 100 + (since.getMonth() + 1);
@@ -518,6 +584,11 @@ export async function getCashFeed(days = 30): Promise<CashFeed> {
 
   const counts = { booked: 0, cleared: 0, drafted: 0, open: 0, unmapped: 0 };
   for (const r of rows) counts[r.status]++;
+  // Account / text / amount / status filters run AFTER matching: a GL row
+  // backs one bank line, so which line claims it must not depend on what
+  // the user is searching for.
+  const wantAcct = filter.accountIds?.length ? new Set(filter.accountIds) : null;
+  const shown = rows.filter((r) => (!wantAcct || wantAcct.has(r.accountId)) && passes(r, filter));
 
   const lastSync = items.reduce<string | null>((best, i) => {
     const t = toIso(i.lastSyncedAt);
@@ -546,11 +617,15 @@ export async function getCashFeed(days = 30): Promise<CashFeed> {
       balanceAvailable: a.balanceAvailable ?? null,
       balanceAt: toIso(a.balanceAt),
     })),
-    txns: rows,
+    txns: shown,
     items: items.map((i) => ({ itemId: i.itemId, institution: i.institution })),
     lastSync,
     days,
+    since: sinceStr,
     counts,
+    scopedTotal: rows.length,
+    historyStart: Object.fromEntries(starts.map((r) => [r.accountId, String(r.first)])),
+    linkedAt: Object.fromEntries(items.map((i) => [i.itemId, toIso(i.createdAt) ?? ""])),
   };
 }
 

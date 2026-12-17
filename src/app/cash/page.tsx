@@ -1,4 +1,4 @@
-import { getCashFeed, plaidEnabled, type CashFeed } from "@/lib/plaid";
+import { getCashFeed, plaidEnabled, type CashFeed, type CashTxnFilter } from "@/lib/plaid";
 import { resolveEntity } from "@/lib/entity-service";
 import { Page, PageBody, PageHeader } from "../ui/shell";
 import { CashClient } from "./client";
@@ -11,11 +11,41 @@ export const dynamic = "force-dynamic";
 export default async function CashPage({
   searchParams,
 }: {
-  searchParams: Promise<{ e?: string; days?: string }>;
+  searchParams: Promise<{
+    e?: string;
+    days?: string;
+    scope?: string;
+    acct?: string;
+    q?: string;
+    min?: string;
+    max?: string;
+    status?: string;
+    only?: string;
+  }>;
 }) {
   const sp = await searchParams;
   const { entity, entities } = await resolveEntity(sp.e);
-  const days = Math.min(Math.max(Number(sp.days) || 30, 7), 120);
+  // "Load more" adds 30 days a click; two years is as far back as Plaid goes.
+  const days = Math.min(Math.max(Number(sp.days) || 30, 7), 730);
+  const num = (v?: string) => {
+    const n = Number((v ?? "").replace(/[$,\s]/g, ""));
+    return v && v.trim() && Number.isFinite(n) ? Math.abs(n) : undefined;
+  };
+  const STATUSES = ["booked", "cleared", "drafted", "open", "unmapped", "tobook"] as const;
+  const status =
+    sp.only === "open"
+      ? ("tobook" as const)
+      : STATUSES.find((s) => s === sp.status);
+  // Filtering happens in the query, not the browser: the page ships only
+  // the rows that match (the window can be two years long).
+  const filter: CashTxnFilter = {
+    entity: sp.scope === "all" ? undefined : entity || undefined,
+    accountIds: (sp.acct ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+    q: (sp.q ?? "").slice(0, 100),
+    min: num(sp.min),
+    max: num(sp.max),
+    status,
+  };
   if (!plaidEnabled()) {
     return (
       <Page>
@@ -48,7 +78,7 @@ export default async function CashPage({
   let feed: CashFeed | null = null;
   let msg = "";
   try {
-    feed = await getCashFeed(days);
+    feed = await getCashFeed(days, filter);
   } catch (e) {
     msg = e instanceof Error ? e.message : String(e);
   }
