@@ -1,36 +1,62 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { actionRefreshGl } from "./actions";
+import { createClient } from "@supabase/supabase-js";
+import { actionGlUploadSlot } from "./actions";
 
-// Load the GL on demand: pull the newest MRI email attachment, or upload an
-// export by hand. The morning cron does the same pull on its own.
-export function RefreshGlButton({ pid }: { pid: string }) {
-  const [pending, startTransition] = useTransition();
-  const [uploading, setUploading] = useState(false);
+type IngestReply = { ok: boolean; file?: string; entries?: number; entities?: number; error?: string };
+
+// Load the GL by hand: upload the MRI AUTOMATED EXPORT (.xlsx). The scheduled
+// morning task does the same through /api/ingest-gl. Large files go to
+// Supabase Storage first: Vercel caps a request body at ~4.5 MB.
+export function UploadGlButton({ pid }: { pid: string }) {
+  const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   const upload = async (file: File) => {
-    setUploading(true);
     setMsg(null);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch(`/api/upload-gl?p=${pid}`, { method: "POST", body: form });
-      const body = (await res.json()) as { ok: boolean; file?: string; entries?: number; error?: string };
+      setBusy("Uploading…");
+      const slot = await actionGlUploadSlot(file.name);
+      if (!slot.ok) throw new Error(slot.message);
+      let res: Response;
+      if (slot.mode === "storage") {
+        const sb = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+          { auth: { persistSession: false } },
+        );
+        const up = await sb.storage.from(slot.bucket).uploadToSignedUrl(slot.path, slot.token, file);
+        if (up.error) throw new Error(`Upload failed: ${up.error.message}`);
+        setBusy("Loading GL… (a minute or two)");
+        res = await fetch(`/api/ingest-gl?p=${pid}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ storagePath: slot.path, name: file.name }),
+        });
+      } else {
+        setBusy("Loading GL…");
+        const form = new FormData();
+        form.append("file", file);
+        res = await fetch(`/api/ingest-gl?p=${pid}`, { method: "POST", body: form });
+      }
+      const body = (await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }))) as IngestReply;
       setMsg(
         body.ok
-          ? { ok: true, message: `Ingested ${body.file} (${(body.entries ?? 0).toLocaleString()} entries)` }
-          : { ok: false, message: body.error ?? `Upload failed (${res.status})` },
+          ? {
+              ok: true,
+              message: `Loaded ${body.file}: ${(body.entries ?? 0).toLocaleString()} entries, ${body.entities ?? 0} entities`,
+            }
+          : { ok: false, message: body.error ?? `Load failed (${res.status})` },
       );
       if (body.ok) router.refresh();
     } catch (e) {
       setMsg({ ok: false, message: e instanceof Error ? e.message : String(e) });
     } finally {
-      setUploading(false);
+      setBusy(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   };
@@ -56,20 +82,12 @@ export function RefreshGlButton({ pid }: { pid: string }) {
         }}
       />
       <button
-        disabled={uploading || pending}
+        disabled={!!busy}
         onClick={() => fileRef.current?.click()}
-        title="Upload the MRI GL export (.xlsx or .csv) — or the whole close workbook; the GL sheet is found by its headers"
+        title="Upload the MRI AUTOMATED EXPORT (.xlsx). It replaces the whole ledger."
         className="btn"
       >
-        {uploading ? "Uploading…" : "Upload GL file"}
-      </button>
-      <button
-        disabled={pending || uploading}
-        onClick={() => startTransition(async () => setMsg(await actionRefreshGl(pid)))}
-        title="Pull the newest MRI GL export from the mailbox"
-        className="btn-primary"
-      >
-        {pending ? "Reading GL export…" : "Refresh GL"}
+        {busy ?? "Upload GL file"}
       </button>
     </div>
   );

@@ -21,15 +21,33 @@ Stack: Next.js 16 (App Router) on Vercel, Supabase (Postgres + Auth), Drizzle.
 
 ## How the morning works
 
-`vercel.json` schedules two crons (UTC):
+The GL is the daily **MRI AUTOMATED EXPORT** email (sheet `MRIX_GENLEDG`, every
+entity, ~400k rows, ~20 MB). It is cumulative, so each load replaces the whole
+ledger in one transaction. A sanity gate refuses a bad parse.
 
-| Time | Route | Does |
+ReckIt reads no mailbox. The GL is **pushed** to `POST /api/ingest-gl`:
+
+| Time (UTC) | Who | Does |
 |---|---|---|
-| 11:00 | `/api/refresh-gl` | Reads the newest email whose subject contains `GL_EMAIL_SUBJECT` in `GRAPH_MAILBOX`, parses the xlsx attachment, and replaces the ledger in one transaction. A sanity gate refuses a bad parse. |
-| 11:30 | `/api/plaid/sync` | Pulls new bank transactions and stores balances. |
+| ~12:30 | Scheduled Claude task | Finds the newest MRI AUTOMATED EXPORT email through a connector (Composio Outlook), downloads the attachment (the connector returns a short-lived link), and posts `{"url": …}` to `/api/ingest-gl` with `Authorization: Bearer $INGEST_TOKEN`. ReckIt downloads and loads it. |
+| 11:30 | Vercel cron `/api/plaid/sync` | Pulls new bank transactions and stores balances (`CRON_SECRET`). |
 
-Both need `CRON_SECRET`. Vercel sends it automatically. Signed-in users can
-also run both from the app (**Refresh GL** / **Upload GL file**, **Sync now**).
+`/api/ingest-gl` accepts:
+
+- JSON `{"url", "name"?, "received"?}`: ReckIt downloads the file. The host must
+  match `GL_FETCH_HOSTS` and use https.
+- JSON `{"storagePath"}`: a browser upload already in Supabase Storage
+  (signed-in users only).
+- multipart field `file`, or the raw bytes: only for files under Vercel's
+  ~4.5 MB body limit.
+
+By hand: **Upload GL file** on GL Search or Settings. The file goes to a private
+Supabase Storage bucket (`gl-uploads`, created on first use) and is deleted
+after loading. `/api/version?check=gl` shows the last load.
+
+Loading the full export takes about 12 s to parse and ~1.3 GB of memory. If a
+load fails with an out-of-memory error, raise the Vercel function memory
+(Project settings > Functions).
 
 ## Setup
 
@@ -47,10 +65,10 @@ Add yourself to the allowlist (Settings → Users & access manages it after that
 insert into app_users (email, role) values ('you@company.com', 'admin');
 ```
 
-### 2. Microsoft Graph (GL mailbox)
-In Entra, create an app registration with **Application** permission
-`Mail.Read` and grant admin consent. Scope it to the GL mailbox with an
-application access policy if you can. Set the `GRAPH_*` variables.
+### 2. GL intake
+Set `INGEST_TOKEN` (`openssl rand -hex 32`) and `SUPABASE_SECRET_KEY` on Vercel.
+Then create the morning scheduled task in Claude (see above) and give it the
+token as a credential for the ReckIt host.
 
 ### 3. Plaid
 Set `PLAID_CLIENT_ID`, `PLAID_SECRET` and `PLAID_ENV`. Connect banks from
@@ -67,5 +85,5 @@ npm run dev
 ```
 
 With no `POSTGRES_URL`, the app uses embedded PGlite under `.data/`, loaded
-from the same migrations. With no Supabase URL, sign-in is off. With no Graph
-credentials, **Refresh GL** reads the newest file in `GL_LOCAL_DIR`.
+from the same migrations. With no Supabase URL, sign-in is off, and
+**Upload GL file** posts the file straight to `/api/ingest-gl`.

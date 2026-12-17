@@ -6,7 +6,7 @@ import { latestGlRefresh } from "@/lib/service";
 import { glFreshness } from "@/lib/ui";
 import { activePeriod, periodId } from "@/lib/period";
 import { isAdmin, listUsers } from "@/lib/users";
-import { RefreshGlButton } from "../gl-controls";
+import { UploadGlButton } from "../gl-controls";
 import { Card, Page, PageBody, PageHeader } from "../ui/shell";
 import { EntityNames, UserAccess } from "./client";
 
@@ -32,11 +32,12 @@ export default async function SettingsPage() {
                 "No GL loaded yet."
               )}
               <div className="mt-1 text-xs text-[var(--faint)]">
-                Loads automatically every morning from the MRI GL email ({config.dataMode} mode). Each
-                load replaces the whole ledger: the export is cumulative.
+                Loads every morning from the MRI AUTOMATED EXPORT email: a scheduled Claude task fetches
+                the attachment through a connector and sends it to ReckIt. Each load replaces the whole
+                ledger, since the export is cumulative.
               </div>
             </div>
-            <RefreshGlButton pid={periodId(activePeriod())} />
+            <UploadGlButton pid={periodId(activePeriod())} />
           </div>
         </Card>
 

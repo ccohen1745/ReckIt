@@ -3,7 +3,7 @@ import { latestGlRefresh } from "@/lib/service";
 import { getEntities } from "@/lib/entity-service";
 import { glFreshness } from "@/lib/ui";
 import { activePeriod, periodId } from "@/lib/period";
-import { RefreshGlButton } from "../gl-controls";
+import { UploadGlButton } from "../gl-controls";
 import { Page, PageHeader } from "../ui/shell";
 import { SearchClient } from "./client";
 
@@ -64,10 +64,10 @@ export default async function SearchPage({
             )}
           </>
         }
-        /* Load the GL ad hoc without waiting for the morning pull. The
+        /* Load the GL by hand without waiting for the morning task. The
            ingest's sanity gate refuses anything that does not parse like a
            real export, so a stray file cannot wipe the ledger. */
-        actions={<RefreshGlButton pid={periodId(activePeriod())} />}
+        actions={<UploadGlButton pid={periodId(activePeriod())} />}
       />
 
       <SearchClient

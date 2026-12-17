@@ -36,6 +36,6 @@ export const config = {
   // Public: the sign-in flow, the two cron endpoints (they check CRON_SECRET
   // themselves) and the version probe.
   matcher: [
-    "/((?!login|auth/|api/refresh-gl|api/plaid/sync|api/version|_next/static|_next/image|favicon.ico|icon.svg).*)",
+    "/((?!login|auth/|api/ingest-gl|api/plaid/sync|api/version|_next/static|_next/image|favicon.ico|icon.svg).*)",
   ],
 };

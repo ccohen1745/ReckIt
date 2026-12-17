@@ -63,7 +63,7 @@ export function parseGlExport(buf: Buffer, entity?: string): GlEntry[] {
   // (Zip magic "PK" = real xlsx/xlsm, which keeps the typed path.)
   const isZip = buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b;
   const wb = isZip
-    ? XLSX.read(buf, { type: "buffer", cellDates: true })
+    ? XLSX.read(buf, { type: "buffer", cellDates: true, dense: true }) // dense: half the memory and time on the 400k-row export
     : XLSX.read(buf, { type: "buffer", raw: true });
   const names = [...wb.SheetNames].sort((a, b) => {
     const rank = (n: string) => (/MRIX|GENLEDG/i.test(n) ? 0 : 1);

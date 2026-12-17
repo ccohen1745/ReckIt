@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "next/link";
-import { accountEntries, trialBalance } from "@/lib/statements";
+import { accountEntries, openingCoverage, trialBalance } from "@/lib/statements";
 import { isPl } from "@/lib/gl-balances";
 import { getGlRefreshInfo } from "@/lib/service";
 import { label, parsePeriodId } from "@/lib/period";
@@ -27,11 +27,21 @@ export default async function TrialBalancePage({
   const { entity, entities } = await resolveEntity(sp.e);
   const entityName = entities.find((x) => x.code === entity)?.name;
   const acct = sp.acct;
-  const [rows, glInfo, drill] = await Promise.all([
+  const [rows, glInfo, drill, coverage] = await Promise.all([
     trialBalance(pid, entity),
     getGlRefreshInfo(pid),
     acct ? accountEntries(pid, acct, entity) : Promise.resolve(null),
+    openingCoverage(pid, entity),
   ]);
+  const year = parsePeriodId(pid).year;
+  const coverageWarning =
+    rows.length === 0
+      ? null
+      : coverage.openingRows === 0
+        ? `MRI has no ${year} opening balances for ${entity}, and the GL export only goes back to ${coverage.firstPeriod ?? "?"}. Balance-sheet accounts with no activity since then (often retained earnings, equity, old prepaids) are missing below. Roll the year in MRI to fix this.`
+        : Math.abs(coverage.openingNet) >= 0.5
+          ? `${entity}'s ${year} opening balances in the export do not net to zero (off by ${fmt(coverage.openingNet)}). Some balance-sheet accounts may be missing.`
+          : null;
 
   const q = `p=${pid}&e=${entity}`;
   const drillName = acct ? rows.find((r) => r.account === acct)?.name : undefined;
@@ -58,6 +68,14 @@ export default async function TrialBalancePage({
       />
       <div className="relative flex min-h-0 flex-1">
         <PageBody className="min-w-0">
+          {coverageWarning && (
+            <div
+              role="note"
+              className="mb-3 rounded-md border border-[var(--warn)]/30 bg-[var(--warn-bg)] px-3 py-2 text-[13px] text-[var(--warn)]"
+            >
+              {coverageWarning}
+            </div>
+          )}
           {rows.length === 0 ? (
             <Empty>
               No GL data for {entity || "any entity"} in this period yet — load the GL from Settings, or wait for the morning intake.

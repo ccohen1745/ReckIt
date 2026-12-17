@@ -1,45 +1,23 @@
 import { cache } from "react";
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
-import { getDataSource, latestFile } from "./datasource";
 import { registerEntities } from "./entity-service";
 
-const { glRefreshes, glEntries } = schema;
+const { glRefreshes } = schema;
 
-// GL intake. The MRI export is CUMULATIVE (every period, every entity), so
-// each ingest replaces the whole ledger. `pid` only labels the refresh row.
+// GL intake. The GL is the daily "MRI AUTOMATED EXPORT" (sheet MRIX_GENLEDG,
+// every entity, ~400k rows). It is CUMULATIVE, so each load replaces the
+// whole ledger. ReckIt never reads a mailbox: a scheduled Claude task fetches
+// the attachment through a connector and hands it to /api/ingest-gl, or a
+// person uploads it in Settings. `pid` only labels the refresh row.
 
-/** Pull the newest GL export from the configured source (mailbox in
- *  production, a local folder in dev) and ingest it. */
-export async function refreshGl(pid: string): Promise<{ file: string; entries: number }> {
-  const ds = await getDataSource();
-  const files = await ds.listGlExports();
-  const file = latestFile(files);
-  if (!file) {
-    throw new Error(
-      ds.mode === "graph"
-        ? "No GL export email found in the mailbox. Has today's MRI export arrived?"
-        : "No GL export found in the local GL folder.",
-    );
-  }
-  const buf = await ds.readFile(file.path);
-  return ingestGl(pid, buf, { name: file.name, modified: file.modified ?? null });
-}
+export type IngestResult = { file: string; entries: number; entities: number };
 
-/** Ingest a GL export uploaded from the browser — same parse and sanity gate. */
-export async function ingestGlUpload(
+export async function ingestGl(
   pid: string,
   buf: Buffer,
-  fileName: string,
-): Promise<{ file: string; entries: number }> {
-  return ingestGl(pid, buf, { name: fileName, modified: new Date() });
-}
-
-async function ingestGl(
-  pid: string,
-  buf: Buffer,
-  source: { name: string; modified: Date | null },
-): Promise<{ file: string; entries: number }> {
+  file: { name: string; modified?: Date | null },
+): Promise<IngestResult> {
   // Lazy: the xlsx library only loads when a GL file is actually ingested.
   const { parseGlExport } = await import("./parse/gl");
   const entries = parseGlExport(buf);
@@ -49,60 +27,82 @@ async function ingestGl(
   const minRows = Number(process.env.GL_MIN_ROWS ?? 100);
   if (entries.length < minRows || wellFormed.length / entries.length < 0.99) {
     throw new Error(
-      `GL parse sanity check failed for ${source.name}: ${entries.length} entries, ` +
-        `${wellFormed.length} with valid accounts — export layout may have changed; ledger left untouched.`,
+      `GL parse sanity check failed for ${file.name}: ${entries.length} entries, ` +
+        `${wellFormed.length} with valid accounts. The export layout may have changed; ledger left untouched.`,
     );
   }
+  const entities = [...new Set(wellFormed.map((e) => e.entity))].sort();
 
   const db = await getDb();
   // One transaction: readers never see a torn ledger, and the advisory lock
-  // keeps a click racing the morning cron from doubling the ledger.
+  // keeps two loads from interleaving.
   await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(816041)`);
-    await tx.delete(glEntries);
-    const CHUNK = 500;
+    // DELETE, not TRUNCATE: TRUNCATE takes an exclusive lock that would block
+    // every page read until the load commits.
+    await tx.execute(sql`DELETE FROM gl_entries`);
+    // unnest() writes thousands of rows per statement: the 400k-row export is
+    // ~80 round trips instead of ~800.
+    const CHUNK = 5000;
     for (let i = 0; i < wellFormed.length; i += CHUNK) {
-      await tx.insert(glEntries).values(
-        wellFormed.slice(i, i + CHUNK).map((e) => ({
-          entity: e.entity,
-          account: e.account,
-          accountName: e.accountName,
-          mriPeriod: e.period,
-          periodKey: e.periodKey,
-          seq: e.seq,
-          entryDate: e.entryDate ?? null,
-          src: e.src,
-          ref: e.ref,
-          job: e.job,
-          description: e.description,
-          debit: e.debit,
-          credit: e.credit,
-          balance: e.balance,
-          isOpening: e.isOpening,
-        })),
-      );
+      const c = wellFormed.slice(i, i + CHUNK);
+      await tx.execute(sql`
+        INSERT INTO gl_entries (entity, account, account_name, mri_period, period_key, seq,
+          entry_date, src, ref, job, description, debit, credit, balance, is_opening)
+        SELECT * FROM unnest(
+          ${pgArray(c.map((e) => e.entity))}::text[],
+          ${pgArray(c.map((e) => e.account))}::text[],
+          ${pgArray(c.map((e) => e.accountName))}::text[],
+          ${pgArray(c.map((e) => e.period))}::text[],
+          ${pgArray(c.map((e) => e.periodKey))}::int[],
+          ${pgArray(c.map((e) => e.seq))}::int[],
+          ${pgArray(c.map((e) => (e.entryDate ? isoLocal(e.entryDate) : null)))}::timestamp[],
+          ${pgArray(c.map((e) => e.src))}::text[],
+          ${pgArray(c.map((e) => e.ref))}::text[],
+          ${pgArray(c.map((e) => e.job))}::text[],
+          ${pgArray(c.map((e) => e.description))}::text[],
+          ${pgArray(c.map((e) => e.debit))}::float8[],
+          ${pgArray(c.map((e) => e.credit))}::float8[],
+          ${pgArray(c.map((e) => e.balance ?? null))}::float8[],
+          ${pgArray(c.map((e) => e.isOpening))}::bool[]
+        )`);
     }
+    const values = {
+      sourceFile: file.name,
+      sourceModified: file.modified ?? null,
+      entryCount: wellFormed.length,
+    };
     await tx
       .insert(glRefreshes)
-      .values({
-        period: pid,
-        sourceFile: source.name,
-        sourceModified: source.modified,
-        entryCount: entries.length,
-      })
-      .onConflictDoUpdate({
-        target: glRefreshes.period,
-        set: {
-          sourceFile: source.name,
-          sourceModified: source.modified,
-          entryCount: entries.length,
-          refreshedAt: new Date(),
-        },
-      });
+      .values({ period: pid, ...values })
+      .onConflictDoUpdate({ target: glRefreshes.period, set: { ...values, refreshedAt: new Date() } });
   });
 
-  await registerEntities([...new Set(wellFormed.map((e) => e.entity))]);
-  return { file: source.name, entries: wellFormed.length };
+  await registerEntities(entities);
+  return { file: file.name, entries: wellFormed.length, entities: entities.length };
+}
+
+/** A JS array as a Postgres array literal, sent as ONE text parameter and
+ *  cast in SQL: the same on postgres.js and PGlite, and no 65k-parameter cap. */
+function pgArray(vals: (string | number | boolean | null | undefined)[]): string {
+  return (
+    "{" +
+    vals
+      .map((v) => {
+        if (v === null || v === undefined) return "NULL";
+        if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
+        if (typeof v === "boolean") return v ? "t" : "f";
+        return '"' + v.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+      })
+      .join(",") +
+    "}"
+  );
+}
+
+/** Wall-clock timestamp text with no zone, for a `timestamp` column. Matches
+ *  how the driver wrote Dates before (UTC fields). */
+function isoLocal(d: Date): string {
+  return d.toISOString().replace("T", " ").replace("Z", "");
 }
 
 export const getGlRefreshInfo = cache(async (pid: string) => {
@@ -111,7 +111,7 @@ export const getGlRefreshInfo = cache(async (pid: string) => {
   return rows[0] ?? null;
 });
 
-/** The most recent GL ingest across all periods — the ledger's freshness. */
+/** The most recent GL load across all periods: the ledger's freshness. */
 export const latestGlRefresh = cache(async () => {
   const db = await getDb();
   const rows = await db.select().from(glRefreshes).orderBy(desc(glRefreshes.refreshedAt)).limit(1);

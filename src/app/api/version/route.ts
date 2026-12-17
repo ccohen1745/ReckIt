@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 // GET /api/version — which build is live (public: commit only).
 // ?check=db | gl | plaid — diagnostics, signed-in users only (they name the
-// mailbox, recent subject lines and bank mappings, never figures or secrets).
+// last GL load, ingest settings and bank mappings, never figures or secrets).
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -49,16 +49,15 @@ export async function GET(req: NextRequest) {
   if (check === "gl") {
     const out: Record<string, unknown> = {};
     try {
-      const { config } = await import("@/lib/config");
-      out.dataMode = config.dataMode;
-      out.glEmailSubject = process.env.GL_EMAIL_SUBJECT ?? "(default: MRI GL)";
-      out.mailbox = process.env.GRAPH_MAILBOX ?? "(unset)";
-      const { getDataSource } = await import("@/lib/datasource");
-      const ds = await getDataSource();
-      const files = await ds.listGlExports();
-      out.files = files.map((f) => `${f.name} (${f.modified?.toISOString?.() ?? "?"})`).slice(0, 5);
-      const scan = (ds as { lastScan?: unknown }).lastScan;
-      if (scan) out.scan = scan;
+      const { latestGlRefresh } = await import("@/lib/service");
+      const { storageEnabled } = await import("@/lib/supabase/storage");
+      const r = await latestGlRefresh();
+      out.lastLoad = r
+        ? { file: r.sourceFile, entries: r.entryCount, at: r.refreshedAt, label: r.period }
+        : null;
+      out.ingestToken = process.env.INGEST_TOKEN ? "set" : "NOT SET (the morning task cannot load the GL)";
+      out.fetchHosts = process.env.GL_FETCH_HOSTS ?? "(default: r2.cloudflarestorage.com)";
+      out.browserUpload = storageEnabled() ? "Supabase Storage" : "direct (needs SUPABASE_SECRET_KEY on Vercel)";
     } catch (e) {
       out.error = errorChain(e);
     }

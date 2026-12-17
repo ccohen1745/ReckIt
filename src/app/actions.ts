@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { refreshGl } from "@/lib/service";
+import { glUploadSlot, storageEnabled } from "@/lib/supabase/storage";
 import {
   copyBatch,
   createJe,
@@ -40,13 +40,23 @@ async function run<T extends Result>(fn: () => Promise<T>): Promise<T | Result> 
   }
 }
 
-export async function actionRefreshGl(pid: string): Promise<{ ok: boolean; message: string }> {
-  const r = await run(async () => {
-    const x = await refreshGl(pid);
-    revalidatePath("/", "layout");
-    return { ok: true, message: `Loaded ${x.file} (${x.entries.toLocaleString()} entries)` };
-  });
-  return { ok: r.ok, message: r.message ?? "" };
+/** Where the browser should send a GL file: a signed Supabase Storage slot
+ *  when Storage is configured (the export is too big for a Vercel request
+ *  body), else straight to /api/ingest-gl (local dev). */
+export async function actionGlUploadSlot(
+  fileName: string,
+): Promise<
+  | { ok: true; mode: "storage"; bucket: string; path: string; token: string }
+  | { ok: true; mode: "direct" }
+  | { ok: false; message: string }
+> {
+  try {
+    await guard();
+    if (!storageEnabled()) return { ok: true, mode: "direct" };
+    return { ok: true, mode: "storage", ...(await glUploadSlot(fileName)) };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 export async function actionCreateJe(

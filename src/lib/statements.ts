@@ -122,3 +122,34 @@ async function postedJeLogImpl(pid: string, entity: string): Promise<PostedJe[]>
     total: lines.reduce((s, l) => s + l.debit, 0),
   }));
 }
+
+/** Can this entity's balance sheet be trusted from the export alone?
+ *
+ *  The MRI AUTOMATED EXPORT is a rolling window (roughly the last 13 months),
+ *  not full history. A balance-sheet account is only present if it had
+ *  activity inside the window OR MRI wrote an "Opening Balance for Year" row
+ *  for it. Entities whose year MRI has not rolled have no opening rows, so
+ *  dormant accounts (retained earnings, old prepaids, equity) are missing.
+ *  When opening rows exist they must net to zero across all accounts. */
+export async function openingCoverage(
+  pid: string,
+  entity: string,
+): Promise<{ firstPeriod: string | null; openingRows: number; openingNet: number }> {
+  const p = parsePeriodId(pid);
+  const fyStart = p.year * 100 + 1;
+  const db = await getDb();
+  const res = (await db.execute(sql`
+    SELECT
+      (SELECT mri_period FROM gl_entries WHERE entity = ${entity} ORDER BY period_key, seq LIMIT 1) AS first_period,
+      COUNT(*)::int AS n,
+      COALESCE(SUM(balance), 0)::float8 AS net
+    FROM gl_entries
+    WHERE entity = ${entity} AND is_opening AND period_key = ${fyStart}
+  `)) as unknown as { rows?: Record<string, unknown>[] } | Record<string, unknown>[];
+  const r = (Array.isArray(res) ? res : (res.rows ?? []))[0] ?? {};
+  return {
+    firstPeriod: (r.first_period as string | null) ?? null,
+    openingRows: Number(r.n ?? 0),
+    openingNet: Number(r.net ?? 0),
+  };
+}

@@ -1,6 +1,5 @@
 {
   "crons": [
-    { "path": "/api/refresh-gl", "schedule": "0 11 * * *" },
     { "path": "/api/plaid/sync", "schedule": "30 11 * * *" }
   ]
 }
