@@ -1584,6 +1584,77 @@ function BookForm({
   );
 }
 
+/** The GL entry behind a row: the posting that booked it, or — for an open
+ *  row — the same-amount posting outside the date window that might be the
+ *  same money. Click to see the entry; confirm it to clear the row. */
+function MatchNote({
+  t,
+  busy,
+  onMsg,
+  start,
+}: {
+  t: CashTxnRow;
+  busy: boolean;
+  onMsg: (s: string) => void;
+  start: (fn: () => void) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const m = t.match!;
+  const possible = m.kind === "possible";
+  const search = `/search?${new URLSearchParams({ e: m.entity, account: m.account, amount: String(m.amount) })}`;
+  return (
+    <div className="text-[11px]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`inline-flex items-center gap-1 rounded px-1 text-left hover:underline ${possible ? "font-medium text-[var(--warn)]" : "text-[var(--faint)]"}`}
+      >
+        <span aria-hidden>{open ? "▾" : "▸"}</span>
+        {possible ? "Possible GL match" : "GL"} · {m.date}
+        {m.daysOff ? ` · ${m.daysOff}d off` : ""}
+      </button>
+      {open && (
+        <div className="mt-1 w-[19rem] max-w-full rounded-lg border border-[var(--line)] bg-[var(--canvas)] p-2.5 text-xs text-[var(--ink)]">
+          <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1">
+            <dt className="text-[var(--muted)]">GL date</dt>
+            <dd className="font-mono">{m.date}{m.daysOff ? <span className="ml-1 font-sans text-[var(--muted)]">({m.daysOff} days from bank)</span> : null}</dd>
+            <dt className="text-[var(--muted)]">Amount</dt>
+            <dd className="font-mono">{money(m.amount)}</dd>
+            <dt className="text-[var(--muted)]">Description</dt>
+            <dd className="break-words">{m.description || "—"}</dd>
+            <dt className="text-[var(--muted)]">Reference</dt>
+            <dd className="font-mono">{m.ref || "—"}</dd>
+            <dt className="text-[var(--muted)]">Account</dt>
+            <dd className="font-mono">{m.entity} · {m.account}{m.job ? ` · ${m.job}` : ""}</dd>
+          </dl>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {possible && (
+              <button
+                type="button"
+                disabled={busy}
+                className="btn btn-sm"
+                onClick={() =>
+                  start(async () => {
+                    const note = `Matched GL ${m.ref || "—"} ${m.date}`;
+                    const r = await actionMarkBooked(t.txnId, true, note).catch((e) => caughtAction(e));
+                    onMsg(r.message);
+                  })
+                }
+              >
+                ✓ Same money — mark booked
+              </button>
+            )}
+            <a href={search} className="text-[var(--brand)] hover:underline">
+              Open in GL search
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** "Booked, just not findable" — the reconciliation escape hatch, with a
  *  reason so next month's reader knows why the row is clear. */
 function ClearButton({
@@ -1685,7 +1756,11 @@ function TxnCard({
         {t.pending && (
           <span className="chip bg-[var(--warn-bg)] text-[10px] font-semibold text-[var(--warn)]">pending</span>
         )}
-        {t.detail && <span className="truncate text-[10px] text-[var(--faint)]">{t.detail}</span>}
+        {t.match ? (
+          <MatchNote t={t} busy={busy} onMsg={onMsg} start={start} />
+        ) : (
+          t.detail && <span className="truncate text-[10px] text-[var(--faint)]">{t.detail}</span>
+        )}
       </div>
       {t.status === "unmapped" && (
         <button onClick={onMap} className="btn btn-sm mt-2 !border-[var(--bad)] !text-[var(--bad)]">
@@ -1772,10 +1847,16 @@ function TxnRow({
         </td>
         <td>
           <span className={`chip ${ui.cls}`}>{ui.label}</span>
-          {t.detail && (
-            <div className="mt-0.5 max-w-[200px] truncate text-[10px] text-[var(--faint)]" title={t.detail}>
-              {t.detail}
+          {t.match ? (
+            <div className="mt-0.5">
+              <MatchNote t={t} busy={busy} onMsg={onMsg} start={start} />
             </div>
+          ) : (
+            t.detail && (
+              <div className="mt-0.5 max-w-[200px] truncate text-[10px] text-[var(--faint)]" title={t.detail}>
+                {t.detail}
+              </div>
+            )
           )}
         </td>
         <td>

@@ -269,6 +269,22 @@ export interface CashTxnRow {
   /** Manually cleared, so the row can offer "undo" rather than "clear". */
   manualBooked: boolean;
   defaultOffset: string;
+  /** The GL posting behind "booked", or the same-amount lead behind a
+   *  possible match, so the row can show exactly which entry it means. */
+  match?: GlMatch;
+}
+
+export interface GlMatch {
+  kind: "booked" | "possible";
+  ref: string;
+  date: string;
+  description: string;
+  job: string;
+  amount: number;
+  account: string;
+  entity: string;
+  /** Days between the GL date and the bank date. */
+  daysOff: number;
 }
 
 export interface CashAccountRow {
@@ -526,6 +542,17 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
       hitIdx = i;
       break;
     }
+    const matchOf = (g: (typeof glRows)[number], kind: GlMatch["kind"]): GlMatch => ({
+      kind,
+      ref: g.ref ?? "",
+      date: g.entryDate ? iso(new Date(g.entryDate)) : String(g.periodKey),
+      description: g.description ?? "",
+      job: g.job ?? "",
+      amount: Math.round(((g.debit ?? 0) - (g.credit ?? 0)) * 100) / 100,
+      account: g.account,
+      entity: g.entity,
+      daysOff: g.entryDate ? Math.round(Math.abs(new Date(g.entryDate).getTime() - txnTime) / DAY) : 0,
+    });
     if (hitIdx >= 0) {
       used.add(hitIdx);
       const g = glRows[hitIdx];
@@ -533,6 +560,7 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
       return {
         ...base,
         status: "booked" as const,
+        match: matchOf(g, "booked"),
         detail: `GL ${g.ref || "—"} ${when}${g.description ? ` · ${g.description.slice(0, 40)}` : ""}`,
       };
     }
@@ -561,6 +589,7 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
     //    it as a lead, never as a match: the row stays red, and the
     //    controller decides whether it is the same money.
     let hint = "";
+    let lead: GlMatch | undefined;
     let bestOff = Infinity;
     for (let i = 0; i < glRows.length; i++) {
       if (used.has(i)) continue;
@@ -577,9 +606,10 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
       bestOff = off;
       const when = g.entryDate ? iso(new Date(g.entryDate)) : String(g.periodKey);
       hint = `possible GL match: ${g.ref || "—"} ${when}${off ? ` · ${off} days off` : ""}`;
+      lead = matchOf(g, "possible");
     }
 
-    return { ...base, status: "open" as const, detail: hint };
+    return { ...base, status: "open" as const, detail: hint, match: lead };
   });
 
   const counts = { booked: 0, cleared: 0, drafted: 0, open: 0, unmapped: 0 };
