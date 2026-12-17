@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { EntityInfo } from "@/lib/entities";
 
 // Type-to-search entity switcher. Matches any part of the code or name
@@ -70,14 +71,12 @@ export function EntityPicker({
   useEffect(() => {
     if (!open) return;
     setTimeout(() => input.current?.focus(), 0);
-    const close = (ev: MouseEvent) => {
-      if (box.current && !box.current.contains(ev.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const byCode = useMemo(() => new Map(entities.map((e) => [e.code, e])), [entities]);
+  const byCode = useMemo(
+    () => new Map(entities.map((e) => [e.code, e])),
+    [entities],
+  );
   const cur = byCode.get(current);
 
   const rows: Row[] = useMemo(() => {
@@ -112,12 +111,17 @@ export function EntityPicker({
     };
     add(starred, "Starred");
     add(recent, "Recent");
-    add(entities.map((e) => e.code), `All entities (${entities.length})`);
+    add(
+      entities.map((e) => e.code),
+      `All entities (${entities.length})`,
+    );
     return out;
   }, [q, entities, byCode, starred, recent]);
 
   useEffect(() => {
-    list.current?.querySelector(`[data-i="${hi}"]`)?.scrollIntoView({ block: "nearest" });
+    list.current
+      ?.querySelector(`[data-i="${hi}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }, [hi]);
 
   const pick = (code: string) => {
@@ -128,7 +132,9 @@ export function EntityPicker({
     onPick(code);
   };
   const toggleStar = (code: string) => {
-    const s = starred.includes(code) ? starred.filter((c) => c !== code) : [...starred, code];
+    const s = starred.includes(code)
+      ? starred.filter((c) => c !== code)
+      : [...starred, code];
     setStarred(s);
     save(STAR_KEY, s);
   };
@@ -144,81 +150,116 @@ export function EntityPicker({
       >
         {cur ? (
           <span className="min-w-0">
-            <span className="block font-mono text-[11px] text-[#9cc3bc]">{cur.code}</span>
+            <span className="block font-mono text-[11px] text-[#9cc3bc]">
+              {cur.code}
+            </span>
             <span className="block truncate">{cur.name || cur.code}</span>
           </span>
         ) : (
           <span className="text-[#9cc3bc]">No entities yet — load a GL</span>
         )}
-        <span className="shrink-0 rounded border border-white/20 px-1 text-[10px] text-[#9cc3bc]">⌘K</span>
+        <span className="shrink-0 rounded border border-white/20 px-1 text-[10px] text-[#9cc3bc]">
+          ⌘K
+        </span>
       </button>
-      {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-[var(--line)] bg-white text-[13px] text-[var(--ink)] shadow-xl">
-          <input
-            ref={input}
-            value={q}
-            onChange={(ev) => {
-              setQ(ev.target.value);
-              setHi(0);
+      {open &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-start justify-center bg-[rgba(10,30,28,0.45)] px-3 pt-[12vh]"
+            onMouseDown={(ev) => {
+              if (ev.target === ev.currentTarget) setOpen(false);
             }}
-            onKeyDown={(ev) => {
-              if (ev.key === "ArrowDown") {
-                ev.preventDefault();
-                setHi((h) => Math.min(h + 1, rows.length - 1));
-              } else if (ev.key === "ArrowUp") {
-                ev.preventDefault();
-                setHi((h) => Math.max(h - 1, 0));
-              } else if (ev.key === "Enter") {
-                ev.preventDefault();
-                if (rows[hi]) pick(rows[hi].e.code);
-              } else if (ev.key === "Escape") {
-                setOpen(false);
-              }
-            }}
-            placeholder="Search code or name…"
-            className="w-full border-b border-[var(--line)] px-3 py-2.5 text-sm outline-none"
-          />
-          <div ref={list} role="listbox" className="max-h-[60vh] overflow-y-auto py-1">
-            {rows.length === 0 && <p className="px-3 py-3 text-[var(--muted)]">No entity matches “{q}”.</p>}
-            {rows.map(({ e, section }, i) => (
-              <div key={`${section ?? ""}${e.code}`}>
-                {section && (
-                  <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--faint)]">
-                    {section}
-                  </div>
+          >
+            <div
+              role="dialog"
+              aria-label="Switch entity"
+              className="w-[36rem] max-w-full overflow-hidden rounded-xl border border-[var(--line)] bg-white text-[13px] text-[var(--ink)] shadow-2xl"
+            >
+              <input
+                ref={input}
+                value={q}
+                onChange={(ev) => {
+                  setQ(ev.target.value);
+                  setHi(0);
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key === "ArrowDown") {
+                    ev.preventDefault();
+                    setHi((h) => Math.min(h + 1, rows.length - 1));
+                  } else if (ev.key === "ArrowUp") {
+                    ev.preventDefault();
+                    setHi((h) => Math.max(h - 1, 0));
+                  } else if (ev.key === "Enter") {
+                    ev.preventDefault();
+                    if (rows[hi]) pick(rows[hi].e.code);
+                  } else if (ev.key === "Escape") {
+                    setOpen(false);
+                  }
+                }}
+                placeholder="Search entities by code or name…"
+                className="w-full border-b border-[var(--line)] px-4 py-3.5 text-[15px] outline-none"
+              />
+              <div
+                ref={list}
+                role="listbox"
+                className="max-h-[56vh] overflow-y-auto py-1"
+              >
+                {rows.length === 0 && (
+                  <p className="px-3 py-3 text-[var(--muted)]">
+                    No entity matches “{q}”.
+                  </p>
                 )}
-                <div
-                  data-i={i}
-                  role="option"
-                  aria-selected={e.code === current}
-                  onMouseEnter={() => setHi(i)}
-                  onClick={() => pick(e.code)}
-                  className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${i === hi ? "bg-[var(--navy-soft)]" : ""} ${
-                    e.code === current ? "font-semibold text-[var(--navy)]" : ""
-                  }`}
-                >
-                  <span className="w-14 shrink-0 font-mono text-xs">{e.code}</span>
-                  <span className="min-w-0 flex-1 truncate">{e.name || <span className="text-[var(--faint)]">—</span>}</span>
-                  <button
-                    type="button"
-                    aria-label={starred.includes(e.code) ? "Unstar" : "Star"}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      toggleStar(e.code);
-                    }}
-                    className={`shrink-0 px-1 ${starred.includes(e.code) ? "text-amber-500" : "text-slate-300 hover:text-amber-400"}`}
-                  >
-                    ★
-                  </button>
-                </div>
+                {rows.map(({ e, section }, i) => (
+                  <div key={`${section ?? ""}${e.code}`}>
+                    {section && (
+                      <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--faint)]">
+                        {section}
+                      </div>
+                    )}
+                    <div
+                      data-i={i}
+                      role="option"
+                      aria-selected={e.code === current}
+                      onMouseEnter={() => setHi(i)}
+                      onClick={() => pick(e.code)}
+                      className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 ${i === hi ? "bg-[var(--navy-soft)]" : ""} ${
+                        e.code === current
+                          ? "font-semibold text-[var(--navy)]"
+                          : ""
+                      }`}
+                    >
+                      <span className="w-14 shrink-0 font-mono text-xs">
+                        {e.code}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {e.name || (
+                          <span className="text-[var(--faint)]">—</span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={
+                          starred.includes(e.code) ? "Unstar" : "Star"
+                        }
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          toggleStar(e.code);
+                        }}
+                        className={`shrink-0 px-1 ${starred.includes(e.code) ? "text-amber-500" : "text-slate-300 hover:text-amber-400"}`}
+                      >
+                        ★
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="border-t border-[var(--line)] px-3 py-1.5 text-[11px] text-[var(--faint)]">
-            ↑↓ to move · Enter to open · ★ to pin · Esc to close
-          </div>
-        </div>
-      )}
+              <div className="border-t border-[var(--line)] px-3 py-1.5 text-[11px] text-[var(--faint)]">
+                ↑↓ to move · Enter to open · ★ to pin · Esc to close
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

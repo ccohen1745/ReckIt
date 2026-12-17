@@ -68,7 +68,7 @@ export function MonthlyActivity({
               onMouseLeave={() => setHi(null)}
             >
               <div
-                className="w-full rounded-t-[4px] transition-opacity"
+                className="mx-auto w-full max-w-[44px] rounded-t-[4px] transition-opacity"
                 style={{
                   height: `${Math.max((m.entries / max) * 100, 1)}%`,
                   background: "var(--brand)",

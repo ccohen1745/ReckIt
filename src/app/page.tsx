@@ -116,7 +116,9 @@ export default async function Overview({
   );
   const greet =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const who = email ? email.split("@")[0].split(/[._]/)[0] : "";
+  // A first name only when the address has one (first.last@…); "ccohen@" is not a name.
+  const local = email ? email.split("@")[0] : "";
+  const who = /[._]/.test(local) ? local.split(/[._]/)[0] : "";
   const first = who ? who.charAt(0).toUpperCase() + who.slice(1) : "";
   const bank = o.bank;
 
