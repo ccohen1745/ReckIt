@@ -3,6 +3,8 @@ import { getDb, schema } from "./db";
 import { createJe } from "./je/service";
 import { BRAND } from "./brand";
 import { DEFAULT_ENTITY } from "./entities";
+import { getEntities } from "./entity-service";
+import SEED from "./bank-map-seed.json";
 
 const { plaidItems, plaidAccounts, plaidTxns, glEntries, journalEntries, journalLines, coaAccounts, jobCodes } = schema;
 
@@ -931,7 +933,7 @@ export interface GlAccountRow {
  *  account that entity does not have. `cash` marks the 10xx/11xx cash
  *  accounts, which is what a bank account can BE; anything can be an
  *  offset. */
-export async function listGlAccounts(): Promise<GlAccountRow[]> {
+export async function listGlAccounts(entity?: string): Promise<GlAccountRow[]> {
   const db = await getDb();
   const rows = await db
     .selectDistinct({
@@ -940,6 +942,7 @@ export async function listGlAccounts(): Promise<GlAccountRow[]> {
       name: glEntries.accountName,
     })
     .from(glEntries)
+    .where(entity ? eq(glEntries.entity, entity) : undefined)
     .orderBy(glEntries.account);
   const seen = new Map<string, GlAccountRow>();
   for (const r of rows) {
@@ -955,7 +958,10 @@ export async function listGlAccounts(): Promise<GlAccountRow[]> {
   // Accounts added on the COA & Job Codes page (or its chart upload) ahead
   // of their first posting. Once the ledger carries an account, its own row
   // has already claimed the key above and the reference row is inert.
-  const added = await db.select().from(coaAccounts);
+  const added = await db
+    .select()
+    .from(coaAccounts)
+    .where(entity ? eq(coaAccounts.entity, entity) : undefined);
   for (const extra of added) {
     const key = `${extra.entity}|${extra.account}`;
     if (!seen.has(key)) {
@@ -1156,4 +1162,277 @@ export async function plaidDiagnostics(): Promise<Record<string, unknown>> {
     out.feedError = e instanceof Error ? `${e.message}` : String(e);
   }
   return out;
+}
+
+// ---------- mapping a bank login's accounts to entity + GL cash account ----------
+
+/** An account's GL accounts, for validating a mapping server-side. */
+export async function glAccountsFor(entity: string): Promise<GlAccountRow[]> {
+  if (!entity) return [];
+  return listGlAccounts(entity);
+}
+
+/** Where a mapping suggestion came from — shown on the chip. */
+export type MappingSource = "epiq" | "gl-name" | "gl-activity";
+
+/** A proposed entity (+ GL cash account) for one bank account. Offered with
+ *  a one-click "Use"; never applied on its own. */
+export interface MappingSuggestion {
+  entity: string;
+  /** "" = entity-only: the evidence names the entity, but no GL cash
+   *  account it names exists on that entity's books. */
+  glAccount: string;
+  glName: string;
+  source: MappingSource;
+  label: string;
+  why: string;
+  /** One clear winner from a trusted source — eligible for "Apply all". */
+  confident: boolean;
+}
+
+interface SeedRow {
+  entity: string;
+  bank: string;
+  mask: string;
+  accountName: string;
+  gl: string;
+}
+
+// EPIQ's bank-account map (exported once, no balances): the other system
+// already knows which entity and GL account most of these accounts belong
+// to. Plaid account_ids differ between apps, so matching is bank + mask.
+const EPIQ_MAP = SEED as SeedRow[];
+
+// "Bank of America, N.A." / "BOA" / "Bank of America" → one key.
+const BANK_STOP = new Set([
+  "bank", "banks", "na", "n", "a", "the", "of", "co", "company", "corp", "inc", "fsb",
+  "national", "association", "financial", "group", "trust", "usa", "us",
+]);
+const BANK_ALIAS: Record<string, string> = {
+  boa: "america",
+  bofa: "america",
+  "jpmorgan chase": "chase",
+  "jp morgan chase": "chase",
+  nycb: "new york community",
+};
+export function normBank(s: string): string {
+  const raw = s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (BANK_ALIAS[raw]) return BANK_ALIAS[raw];
+  // "City National Bank of Florida" keeps "national"-less "city florida":
+  // stop words go, the distinctive words stay.
+  const words = raw.split(" ").filter((w) => w && !BANK_STOP.has(w));
+  const key = words.join(" ");
+  return BANK_ALIAS[key] ?? key;
+}
+function sameBank(a: string, b: string): boolean {
+  const x = normBank(a);
+  const y = normBank(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  // "ocean" ↔ "oceanfirst", "webster" ↔ "webster", "chase" ↔ "jpmorgan chase"
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x];
+  if (s.length >= 4 && l.startsWith(s)) return true;
+  const lw = new Set(l.split(" "));
+  return s.split(" ").every((w) => lw.has(w)) && s.length >= 4;
+}
+const sameMask = (a: string, b: string) =>
+  /^\d+$/.test(a) && /^\d+$/.test(b) && Number(a) === Number(b);
+
+/** EPIQ records for a Plaid account: same bank + mask; several → the one(s)
+ *  whose account name best overlaps the bank's names for it. */
+function epiqMatches(institution: string, mask: string, names: string[]): { rows: SeedRow[]; tie: boolean } {
+  if (!mask) return { rows: [], tie: false };
+  const hits = EPIQ_MAP.filter((r) => r.entity && sameMask(r.mask, mask) && sameBank(r.bank, institution));
+  if (hits.length <= 1) return { rows: hits, tie: false };
+  const mine = nameTokens(names.join(" "));
+  const scored = hits.map((r) => ({ r, s: r.accountName ? nameOverlap(nameTokens(r.accountName), mine) : 0 }));
+  const best = Math.max(...scored.map((x) => x.s));
+  const top = scored.filter((x) => x.s === best).map((x) => x.r);
+  // Two records that agree on entity + GL are one answer, not a tie.
+  const distinct = new Set(top.map((r) => `${r.entity}|${r.gl}`));
+  return { rows: top, tie: distinct.size > 1 };
+}
+
+/**
+ * Suggested entity + GL cash account for each unmapped (or given) bank
+ * account, best evidence first:
+ *   1. EPIQ's map (bank + mask), validated against the entity's GL;
+ *   2. a 10xx/11xx GL account whose name carries the mask (and ideally the
+ *      bank's name);
+ *   3. a GL cash account whose recent postings match this account's bank
+ *      transactions to the cent within a few days.
+ * Advisory: the page asks for these when the mapping panel opens; nothing
+ * here writes.
+ */
+export async function suggestAccountMappings(accountIds?: string[]): Promise<Record<string, MappingSuggestion[]>> {
+  const db = await getDb();
+  const [items, accounts, gl, ents] = await Promise.all([
+    db.select().from(plaidItems),
+    db.select().from(plaidAccounts),
+    listGlAccounts(),
+    getEntities(),
+  ]);
+  const known = new Set(ents.map((e) => e.code));
+  const instOf = new Map(items.map((i) => [i.itemId, i.institution]));
+  const targets = accounts.filter((a) =>
+    accountIds ? accountIds.includes(a.accountId) : !a.ignored && (!a.entity || !a.glAccount),
+  );
+  if (!targets.length) return {};
+
+  const glKey = new Map(gl.map((g) => [`${g.entity}|${g.account}`, g]));
+  const cashGl = gl.filter((g) => g.cash);
+  // A GL cash account another live bank account already uses is a weak
+  // suggestion for this one — skip it outside EPIQ (which says so itself).
+  const taken = new Map(
+    accounts
+      .filter((a) => !a.ignored && a.entity && a.glAccount)
+      .map((a) => [`${a.entity}|${a.glAccount}`, a.nickname || a.name]),
+  );
+
+  // Recent bank lines of the targets, for the activity match.
+  const since = new Date();
+  since.setDate(since.getDate() - 90);
+  const sinceStr = iso(since);
+  const sinceKey = since.getFullYear() * 100 + (since.getMonth() + 1);
+  const ids = targets.map((a) => a.accountId);
+  const bankLines = await db
+    .select({ accountId: plaidTxns.accountId, date: plaidTxns.date, amount: plaidTxns.amount })
+    .from(plaidTxns)
+    .where(and(inArray(plaidTxns.accountId, ids), gte(plaidTxns.date, sinceStr), eq(plaidTxns.pending, false)));
+  const amounts = [...new Set(bankLines.map((t) => Math.round(Math.abs(t.amount) * 100) / 100))].filter((n) => n > 0);
+  const glHits = amounts.length
+    ? await db
+        .select({
+          entity: glEntries.entity,
+          account: glEntries.account,
+          entryDate: glEntries.entryDate,
+          periodKey: glEntries.periodKey,
+          debit: glEntries.debit,
+          credit: glEntries.credit,
+        })
+        .from(glEntries)
+        .where(
+          and(
+            or(sql`${glEntries.account} like '10%'`, sql`${glEntries.account} like '11%'`),
+            eq(glEntries.isOpening, false),
+            gte(glEntries.periodKey, sinceKey),
+            or(inArray(glEntries.debit, amounts), inArray(glEntries.credit, amounts)),
+          ),
+        )
+    : [];
+
+  const out: Record<string, MappingSuggestion[]> = {};
+  for (const a of targets) {
+    const inst = instOf.get(a.itemId) ?? "";
+    const list: MappingSuggestion[] = [];
+    const seen = new Set<string>();
+    const push = (s: MappingSuggestion) => {
+      const k = `${s.entity}|${s.glAccount}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push(s);
+    };
+
+    // 1. EPIQ
+    const ep = epiqMatches(inst, a.mask, [a.name, a.officialName]);
+    for (const r of ep.rows) {
+      if (!known.has(r.entity)) continue; // an entity this ledger doesn't carry
+      const g = r.gl ? glKey.get(`${r.entity}|${r.gl}`) : undefined;
+      const usedBy = g ? taken.get(`${r.entity}|${g.account}`) : undefined;
+      push({
+        entity: r.entity,
+        glAccount: g?.account ?? "",
+        glName: g?.name ?? "",
+        source: "epiq",
+        label: "from EPIQ",
+        why:
+          `EPIQ maps ${r.bank} …${r.mask}${r.accountName ? ` (${r.accountName})` : ""} to ${r.entity}` +
+          (r.gl ? ` ${r.gl}` : "") +
+          (r.gl && !g ? ` — but ${r.entity}'s GL has no ${r.gl}, so only the entity is offered` : "") +
+          (!r.gl ? " (no GL account on record there)" : "") +
+          (ep.tie ? " · EPIQ has more than one record for this bank + mask" : "") +
+          (usedBy ? ` · already used by “${usedBy}”` : ""),
+        confident: !ep.tie,
+      });
+    }
+
+    // 2. GL account names carrying the mask
+    if (a.mask && a.mask.length >= 3) {
+      const re = new RegExp(`(^|[^0-9])0*${Number(a.mask)}([^0-9]|$)`);
+      const named = cashGl.filter((g) => re.test(g.name) && !taken.has(`${g.entity}|${g.account}`));
+      const bankWord = normBank(inst).split(" ")[0] ?? "";
+      const withBank = named.filter((g) => bankWord && g.name.toLowerCase().includes(bankWord));
+      const pick = withBank.length ? withBank : named;
+      if (pick.length && pick.length <= 3) {
+        for (const g of pick) {
+          push({
+            entity: g.entity,
+            glAccount: g.account,
+            glName: g.name,
+            source: "gl-name",
+            label: "GL name",
+            why: `${g.entity} ${g.account} is named “${g.name}” — it carries …${a.mask}${withBank.length ? ` and ${inst}` : ""}`,
+            confident: false,
+          });
+        }
+      }
+    }
+
+    // 3. GL cash activity matching this account's bank lines
+    const mine = bankLines.filter((t) => t.accountId === a.accountId);
+    if (mine.length >= 3) {
+      const score = new Map<string, Set<number>>();
+      mine.forEach((t, i) => {
+        const inflow = Math.round(-t.amount * 100) / 100;
+        const tt = new Date(`${t.date}T00:00:00Z`).getTime();
+        for (const g of glHits) {
+          const signed = Math.round(((g.debit ?? 0) - (g.credit ?? 0)) * 100) / 100;
+          if (Math.abs(signed - inflow) > 0.005) continue;
+          if (g.entryDate && Math.abs(new Date(g.entryDate).getTime() - tt) > 6 * 86_400_000) continue;
+          const k = `${g.entity}|${g.account}`;
+          if (!score.has(k)) score.set(k, new Set());
+          score.get(k)!.add(i);
+        }
+      });
+      const ranked = [...score.entries()]
+        .map(([k, s]) => ({ k, n: s.size }))
+        .filter((x) => !taken.has(x.k))
+        .sort((x, y) => y.n - x.n);
+      const best = ranked[0];
+      // Good evidence only: several lines, a fair share of them, and a
+      // clear lead over the runner-up.
+      if (best && best.n >= 3 && best.n / mine.length >= 0.3 && (!ranked[1] || best.n >= ranked[1].n * 2)) {
+        const g = glKey.get(best.k);
+        if (g) {
+          push({
+            entity: g.entity,
+            glAccount: g.account,
+            glName: g.name,
+            source: "gl-activity",
+            label: "GL activity",
+            why: `${best.n} of ${mine.length} recent bank lines match postings on ${g.entity} ${g.account} (same amount, within 6 days)`,
+            confident: false,
+          });
+        }
+      }
+    }
+    if (list.length) out[a.accountId] = list.slice(0, 4);
+  }
+  return out;
+}
+
+/** Stored mappings, for the server actions' validation (no Plaid call). */
+export async function listPlaidAccountMappings(): Promise<
+  { accountId: string; mask: string; entity: string; glAccount: string; offsetAccount: string }[]
+> {
+  const db = await getDb();
+  return db
+    .select({
+      accountId: plaidAccounts.accountId,
+      mask: plaidAccounts.mask,
+      entity: plaidAccounts.entity,
+      glAccount: plaidAccounts.glAccount,
+      offsetAccount: plaidAccounts.offsetAccount,
+    })
+    .from(plaidAccounts);
 }
