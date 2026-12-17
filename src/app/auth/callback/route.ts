@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -15,8 +16,8 @@ export async function GET(req: NextRequest) {
         const { markLogin } = await import("@/lib/users");
         await markLogin(data.user.email).catch(() => {});
       }
-      return NextResponse.redirect(new URL(safeNext, req.nextUrl.origin));
+      return NextResponse.redirect(new URL(safeNext, publicOrigin(req)));
     }
   }
-  return NextResponse.redirect(new URL("/login?error=link", req.nextUrl.origin));
+  return NextResponse.redirect(new URL("/login?error=link", publicOrigin(req)));
 }
