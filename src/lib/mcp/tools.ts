@@ -136,6 +136,8 @@ function txnView(t: CashTxnRow) {
     account: t.accountLabel,
     glCashAccount: t.glAccount,
     defaultOffset: t.defaultOffset || null,
+    glMatch: t.match ?? null,
+    receipts: (t.receipts ?? []).map((x) => ({ id: x.id, name: x.name, type: x.mime, bytes: x.size })),
   };
 }
 
@@ -465,8 +467,9 @@ export const TOOLS: ToolDef[] = [
       account_id: z.string().optional().describe("Only this bank account (accountId from get_bank_accounts)."),
       query: z.string().trim().max(100).optional().describe("Part of the bank description."),
       limit: z.number().int().min(1).max(1000).optional().describe("Max rows (default 200)."),
+      has_receipt: z.boolean().optional().describe("true = only lines with a receipt attached; false = only lines missing one."),
     }),
-    handler: async ({ entity, status, days, account_id, query, limit }) => {
+    handler: async ({ entity, status, days, account_id, query, limit, has_receipt }) => {
       if (!plaidEnabled()) return { connected: false, transactions: [] };
       const code = entity ? (await resolveEntityArg(entity)).code : null;
       const feed = await getCashFeed(days ?? 30);
@@ -475,7 +478,8 @@ export const TOOLS: ToolDef[] = [
         (t) =>
           (!code || t.entity === code) &&
           (!account_id || t.accountId === account_id) &&
-          (!q || t.name.toLowerCase().includes(q)),
+          (!q || t.name.toLowerCase().includes(q)) &&
+          (has_receipt == null || (t.receipts?.length ?? 0) > 0 === has_receipt),
       );
       const counts = { open: 0, drafted: 0, booked: 0, cleared: 0, unmapped: 0 };
       for (const t of scoped) counts[t.status]++;

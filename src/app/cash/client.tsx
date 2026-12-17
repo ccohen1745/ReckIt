@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ReceiptToggle, ReceiptsPanel } from "./receipts";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import type { EntityInfo } from "@/lib/entities";
 import {
@@ -1736,6 +1737,7 @@ function TxnCard({
   }, [t.txnId]);
   const ui = STATUS[t.status];
   const bookable = t.status === "open" && !t.pending;
+  const [rOpen, setROpen] = useState(false);
 
   return (
     <div className="rounded-[10px] border border-[var(--line)] bg-white p-3">
@@ -1767,17 +1769,21 @@ function TxnCard({
           Map this account…
         </button>
       )}
-      {(bookable || t.manualBooked) && (
-        <div className="mt-2 flex items-center gap-2">
-          {bookable && (
-            <button
-              onClick={() => setOpen((v) => !v)}
-              className="btn-primary btn-sm"
-            >
-              {open ? "Close" : "Book…"}
-            </button>
-          )}
-          <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />
+      <div className="mt-2 flex items-center gap-2">
+        {bookable && (
+          <button
+            onClick={() => setOpen((v) => !v)}
+            className="btn-primary btn-sm"
+          >
+            {open ? "Close" : "Book…"}
+          </button>
+        )}
+        {(bookable || t.manualBooked) && <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />}
+        <ReceiptToggle count={t.receipts.length} open={rOpen} onClick={() => setROpen((v) => !v)} />
+      </div>
+      {rOpen && (
+        <div className="mt-2">
+          <ReceiptsPanel txnId={t.txnId} receipts={t.receipts} onMsg={onMsg} />
         </div>
       )}
       {open && bookable && (
@@ -1827,6 +1833,7 @@ function TxnRow({
   }, [t.txnId]);
   const ui = STATUS[t.status];
   const bookable = t.status === "open" && !t.pending;
+  const [rOpen, setROpen] = useState(false);
 
   return (
     <>
@@ -1864,7 +1871,7 @@ function TxnRow({
             <button onClick={onMap} className="btn btn-sm !border-[var(--bad)] !text-[var(--bad)]">
               Map…
             </button>
-          ) : bookable || t.manualBooked ? (
+          ) : (
             <div className="flex items-center gap-1.5">
               {bookable && (
                 <button
@@ -1874,13 +1881,21 @@ function TxnRow({
                   {open ? "Close" : "Book…"}
                 </button>
               )}
-              <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />
+              {(bookable || t.manualBooked) && <ClearButton t={t} busy={busy} onMsg={onMsg} start={start} />}
+              <ReceiptToggle count={t.receipts.length} open={rOpen} onClick={() => setROpen((v) => !v)} />
             </div>
-          ) : (
-            <span className="text-xs text-[var(--disabled)]">—</span>
           )}
         </td>
       </tr>
+      {rOpen && (
+        <tr className="bg-[var(--canvas)]">
+          <td colSpan={6} className="!py-3">
+            <div className="w-0 min-w-full">
+              <ReceiptsPanel txnId={t.txnId} receipts={t.receipts} onMsg={onMsg} />
+            </div>
+          </td>
+        </tr>
+      )}
       {open && bookable && (
         <tr className="bg-[var(--master)]">
           {/* w-0 + min-w-full: the form must not widen the table. Without it

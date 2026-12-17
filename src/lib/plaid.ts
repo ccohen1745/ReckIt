@@ -1,3 +1,4 @@
+import { receiptsFor, type ReceiptInfo } from "@/lib/receipts";
 import { and, desc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { createJe } from "./je/service";
@@ -272,6 +273,8 @@ export interface CashTxnRow {
   /** The GL posting behind "booked", or the same-amount lead behind a
    *  possible match, so the row can show exactly which entry it means. */
   match?: GlMatch;
+  /** Receipts attached to this bank line (metadata only). */
+  receipts: ReceiptInfo[];
 }
 
 export interface GlMatch {
@@ -519,6 +522,7 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
       pending: t.pending,
       manualBooked: t.manualBooked,
       defaultOffset: acct?.offsetAccount ?? "",
+      receipts: [] as ReceiptInfo[],
     };
 
     if (!acct?.glAccount) {
@@ -619,6 +623,8 @@ export async function getCashFeed(days = 30, filter: CashTxnFilter = {}): Promis
   // the user is searching for.
   const wantAcct = filter.accountIds?.length ? new Set(filter.accountIds) : null;
   const shown = rows.filter((r) => (!wantAcct || wantAcct.has(r.accountId)) && passes(r, filter));
+  const rec = await receiptsFor(shown.map((r) => r.txnId));
+  for (const r of shown) r.receipts = rec.get(r.txnId) ?? [];
 
   const lastSync = items.reduce<string | null>((best, i) => {
     const t = toIso(i.lastSyncedAt);

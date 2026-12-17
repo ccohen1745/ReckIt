@@ -24,7 +24,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/:path*",
+        // Receipt files set their own policy (a PDF can't open under
+        // object-src 'none'), so they are left out here.
+        source: "/:path((?!api/receipts/).*)",
         headers: [
           // Nobody may frame ReckIt (clickjacking); Plaid Link frames itself
           // inside our page, which these rules don't affect.
@@ -34,6 +36,14 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        source: "/api/receipts/:id",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
     ];
