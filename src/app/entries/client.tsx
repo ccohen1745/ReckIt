@@ -284,12 +284,13 @@ export function EntriesClient({
             <>
               <MasterGroup>
                 <span className="flex justify-between">
-                  <span>Manual JEs in the MRI GL export (Src CC)</span>
+                  <span>Entries posted in MRI</span>
                   <span className="font-mono tracking-normal">{posted.length}</span>
                 </span>
               </MasterGroup>
               <p className="px-[22px] pb-2 text-[11px] leading-4 text-[var(--faint)]">
-                Read from this morning&apos;s MRI GL export, not made in {"ReckIt"}. Whoever
+                Manual journal entries MRI has posted for this entity and month, read from
+                this morning&apos;s GL export (not made in ReckIt). Whoever
                 uploaded them to MRI (another app or a person), they are MRI&apos;s posted
                 entries. Use one as a template for a new booking.
               </p>
