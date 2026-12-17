@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { EntityInfo } from "@/lib/entities";
+import { EntityPicker } from "./entity-picker";
 
 // Tiny inline glyphs — no icon library, one path each, currentColor.
 const ICONS: Record<string, React.ReactNode> = {
@@ -68,10 +69,6 @@ export function Nav({
   email?: string | null;
   entities: EntityInfo[];
 }) {
-  const shortName = (code: string) => {
-    const n = entities.find((x) => x.code === code)?.name;
-    return n ? n.replace(/\s+LLC$/, "") : "";
-  };
   const pathname = usePathname();
   const router = useRouter();
   const search = useSearchParams();
@@ -85,8 +82,6 @@ export function Nav({
   const qs = carry.toString() ? `?${carry}` : "";
 
   const [open, setOpen] = useState(false);
-  const [entOpen, setEntOpen] = useState(false);
-  const entRef = useRef<HTMLDivElement>(null);
   const [counts, setCounts] = useState<{ jes: number } | null>(null);
 
   // Badge counts are fetched, not rendered by the layout: the board takes
@@ -109,17 +104,7 @@ export function Nav({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p, e, pathname]);
 
-  useEffect(() => {
-    if (!entOpen) return;
-    const close = (ev: MouseEvent) => {
-      if (entRef.current && !entRef.current.contains(ev.target as Node)) setEntOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [entOpen]);
-
   const pickEntity = (code: string) => {
-    setEntOpen(false);
     if (code === entity) return;
     const params = new URLSearchParams(search);
     params.set("e", code);
@@ -181,47 +166,7 @@ export function Nav({
         </div>
 
         {/* Entity picker — entity is global, like the period. */}
-        <div ref={entRef} className="relative mx-3 mb-2">
-          <button
-            onClick={() => setEntOpen((v) => !v)}
-            aria-haspopup="listbox"
-            aria-expanded={entOpen}
-            className="flex w-full items-center justify-between rounded-lg bg-white/[0.08] px-2.5 py-2 text-[13px] text-white hover:bg-white/[0.12]"
-          >
-            <span className="whitespace-nowrap">
-              {entity ? (
-                <>
-                  <span className="font-mono text-xs">{entity}</span>
-                  {shortName(entity) && <> · {shortName(entity)}</>}
-                </>
-              ) : (
-                <span className="text-[#9cc3bc]">No entities yet — load a GL</span>
-              )}
-            </span>
-            <span className="text-[#9cc3bc]">▾</span>
-          </button>
-          {entOpen && (
-            <div
-              role="listbox"
-              className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-lg border border-[var(--line)] bg-white py-1 text-[13px] text-[var(--ink)] shadow-lg"
-            >
-              {entities.map(({ code }) => (
-                <button
-                  key={code}
-                  role="option"
-                  aria-selected={code === entity}
-                  onClick={() => pickEntity(code)}
-                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--navy-soft)] ${
-                    code === entity ? "font-semibold text-[var(--navy)]" : ""
-                  }`}
-                >
-                  <span className="font-mono text-xs">{code}</span>
-                  <span className="truncate">{shortName(code)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <EntityPicker entities={entities} current={entity} onPick={pickEntity} />
 
         <nav className="flex-1 overflow-y-auto px-3 py-1">
           {groups.map((g) => (

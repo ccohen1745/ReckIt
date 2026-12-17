@@ -3,6 +3,12 @@ import { cache } from "react";
 import { asc, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import type { EntityInfo } from "./entities";
+import KNOWN_NAMES from "./entity-names.json";
+
+// Default display names by MRI entity code (from the portfolio registry).
+// A name saved on Settings always wins; blank there falls back to this.
+const known = KNOWN_NAMES as Record<string, string>;
+const defaultName = (code: string) => known[code.trim().toUpperCase()] ?? "";
 
 const { entities, glEntries } = schema;
 
@@ -14,10 +20,10 @@ export const getEntities = cache(async (): Promise<EntityInfo[]> => {
     db.select().from(entities).orderBy(asc(entities.sortOrder), asc(entities.code)),
     db.selectDistinct({ code: glEntries.entity }).from(glEntries),
   ]);
-  const out: EntityInfo[] = rows.map((r) => ({ code: r.code, name: r.name }));
+  const out: EntityInfo[] = rows.map((r) => ({ code: r.code, name: r.name || defaultName(r.code) }));
   const have = new Set(out.map((e) => e.code));
   for (const r of ledger.sort((a, b) => a.code.localeCompare(b.code))) {
-    if (r.code && !have.has(r.code)) out.push({ code: r.code, name: "" });
+    if (r.code && !have.has(r.code)) out.push({ code: r.code, name: defaultName(r.code) });
   }
   return out;
 });

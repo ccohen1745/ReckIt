@@ -6,7 +6,6 @@ import { getGlRefreshInfo } from "@/lib/service";
 import { label, parsePeriodId } from "@/lib/period";
 import { resolveEntity } from "@/lib/entity-service";
 import { resolvePeriod } from "@/lib/ui";
-import { EntitySwitcher } from "../entity-switcher";
 import { Empty, Page, PageBody, PageHeader } from "../ui/shell";
 import { TbTable } from "./tb-table";
 
@@ -58,7 +57,6 @@ export default async function TrialBalancePage({
         }
         actions={
           <>
-            <EntitySwitcher entity={entity} entities={entities} />
             <a href={`/api/tb-csv?${q}`} className="btn">
               Download CSV
             </a>
