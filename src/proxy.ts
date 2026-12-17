@@ -23,7 +23,18 @@ export async function proxy(req: NextRequest) {
     },
   });
   const { data } = await sb.auth.getUser();
-  if (data.user) return res;
+  if (data.user) {
+    // A temporary password (new account or admin reset) must be replaced
+    // before anything else.
+    const path = req.nextUrl.pathname;
+    if (data.user.user_metadata?.must_change_password && !path.startsWith("/account/password")) {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ ok: false, error: "Change your password first" }, { status: 403 });
+      }
+      return NextResponse.redirect(new URL("/account/password", publicOrigin(req)));
+    }
+    return res;
+  }
 
   if (req.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ ok: false, error: "Sign in required" }, { status: 401 });

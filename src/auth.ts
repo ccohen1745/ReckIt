@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { config } from "@/lib/config";
 
-// Sign-in is Supabase Auth (email magic link). Supabase proves who someone
+// Sign-in is Supabase Auth (email + password; accounts made by an admin). Supabase proves who someone
 // is; app_users (lib/users.ts) decides whether they may be here.
 
 /** Signed-in user's email, lowercased (null when signed out or auth off). */

@@ -2,7 +2,7 @@ import { publicOrigin } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 
-// Magic-link landing: trade the one-time code for a session cookie.
+// Email-link landing (password reset): trade the one-time code for a session cookie.
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const next = req.nextUrl.searchParams.get("next") ?? "/";

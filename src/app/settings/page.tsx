@@ -6,6 +6,7 @@ import { latestGlRefresh } from "@/lib/service";
 import { glFreshness } from "@/lib/ui";
 import { activePeriod, periodId } from "@/lib/period";
 import { isAdmin, listUsers } from "@/lib/users";
+import { accountsEnabled } from "@/lib/supabase/admin";
 import { UploadGlButton } from "../gl-controls";
 import { Card, Page, PageBody, PageHeader } from "../ui/shell";
 import { EntityNames, UserAccess } from "./client";
@@ -54,8 +55,13 @@ export default async function SettingsPage() {
         <Card title="Users & access">
           <div className="p-4">
             <p className="mb-3 text-xs text-[var(--faint)]">
-              Only emails on this list get a sign-in link. Removing someone locks them out on their next click.
+              Only people on this list can sign in; there is no public sign-up. Adding someone (or Reset password) shows a temporary password once, and they must change it when they sign in. Removing someone locks them out on their next click.
             </p>
+            {config.authEnabled && !accountsEnabled() && (
+              <p className="mb-3 rounded-md bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--warn)]">
+                Set SUPABASE_SECRET_KEY on the ReckIt service (Railway) to add users and reset passwords.
+              </p>
+            )}
             <UserAccess
               me={email ?? ""}
               users={users.map((u) => ({

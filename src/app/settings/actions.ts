@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { sessionEmail } from "@/auth";
 import { config } from "@/lib/config";
 import { setEntityName } from "@/lib/entity-service";
+import { deleteAccount, setTempPassword } from "@/lib/supabase/admin";
 import { addUser, isAdmin, removeUser } from "@/lib/users";
 
-type Result = { ok: boolean; message: string };
+type Result = { ok: boolean; message: string; password?: string };
 
 async function adminOnly(): Promise<string> {
   if (!config.authEnabled) return "local";
@@ -15,12 +16,12 @@ async function adminOnly(): Promise<string> {
   return email;
 }
 
-async function run(fn: (by: string) => Promise<string>): Promise<Result> {
+async function run(fn: (by: string) => Promise<Omit<Result, "ok">>): Promise<Result> {
   try {
     const by = await adminOnly();
-    const message = await fn(by);
+    const r = await fn(by);
     revalidatePath("/", "layout");
-    return { ok: true, message };
+    return { ok: true, ...r };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
@@ -29,20 +30,38 @@ async function run(fn: (by: string) => Promise<string>): Promise<Result> {
 export async function actionSetEntityName(code: string, name: string): Promise<Result> {
   return run(async () => {
     await setEntityName(code, name.slice(0, 80));
-    return "Saved.";
+    return { message: "Saved." };
   });
 }
 
 export async function actionAddUser(email: string, role: "admin" | "member"): Promise<Result> {
   return run(async (by) => {
-    await addUser(email, role, by);
-    return `${email.trim().toLowerCase()} can now sign in.`;
+    const e = email.trim().toLowerCase();
+    const password = config.authEnabled ? await setTempPassword(e) : undefined;
+    await addUser(e, role, by);
+    return {
+      message: password
+        ? `${e} added. Give them this temporary password; they must change it when they first sign in:`
+        : `${e} added.`,
+      password,
+    };
+  });
+}
+
+export async function actionResetPassword(email: string): Promise<Result> {
+  return run(async () => {
+    const password = await setTempPassword(email);
+    return {
+      message: `New temporary password for ${email}; they must change it when they next sign in:`,
+      password,
+    };
   });
 }
 
 export async function actionRemoveUser(email: string): Promise<Result> {
   return run(async (by) => {
     await removeUser(email, by);
-    return `${email} removed.`;
+    if (config.authEnabled) await deleteAccount(email).catch(() => {});
+    return { message: `${email} removed.` };
   });
 }

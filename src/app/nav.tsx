@@ -261,6 +261,10 @@ export function Nav({
                 {email}
               </span>
               <span>·</span>
+              <a href="/account/password" className="shrink-0 text-[#cfe3df] hover:text-white">
+                Password
+              </a>
+              <span>·</span>
               <form action="/auth/signout" method="post" className="shrink-0">
                 <button className="text-[#cfe3df] hover:text-white">Sign out</button>
               </form>

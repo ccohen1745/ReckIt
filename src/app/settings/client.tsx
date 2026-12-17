@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { EntityInfo } from "@/lib/entities";
-import { actionAddUser, actionRemoveUser, actionSetEntityName } from "./actions";
+import { actionAddUser, actionRemoveUser, actionResetPassword, actionSetEntityName } from "./actions";
 
 export function EntityNames({ entities }: { entities: EntityInfo[] }) {
   const [msg, setMsg] = useState("");
@@ -52,7 +52,7 @@ export function UserAccess({
 }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
-  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; message: string; password?: string } | null>(null);
   const [pending, start] = useTransition();
   return (
     <div>
@@ -73,15 +73,27 @@ export function UserAccess({
               <td className="text-[var(--faint)]">
                 {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"}
               </td>
-              <td className="text-right">
+              <td className="space-x-2 whitespace-nowrap text-right">
                 {u.email !== me && (
-                  <button
-                    className="btn btn-sm"
-                    disabled={pending}
-                    onClick={() => start(async () => setMsg(await actionRemoveUser(u.email)))}
-                  >
-                    Remove
-                  </button>
+                  <>
+                    <button
+                      className="btn btn-sm"
+                      disabled={pending}
+                      onClick={() => start(async () => setMsg(await actionResetPassword(u.email)))}
+                    >
+                      Reset password
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      disabled={pending}
+                      onClick={() => {
+                        if (confirm(`Remove ${u.email}? They will no longer be able to sign in.`))
+                          start(async () => setMsg(await actionRemoveUser(u.email)));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </>
                 )}
               </td>
             </tr>
@@ -118,8 +130,27 @@ export function UserAccess({
         <button className="btn-primary" disabled={pending}>
           Add user
         </button>
-        {msg && <span className={`text-xs ${msg.ok ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>{msg.message}</span>}
       </form>
+      {msg && (
+        <div className={`mt-2 text-xs ${msg.ok ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>
+          {msg.message}
+          {msg.password && (
+            <div className="mt-1 flex items-center gap-2">
+              <code className="rounded bg-[var(--canvas)] px-2 py-1 font-mono text-sm text-[var(--ink)] select-all">
+                {msg.password}
+              </code>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => navigator.clipboard?.writeText(msg.password!)}
+              >
+                Copy
+              </button>
+              <span className="text-[var(--muted)]">Shown once.</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

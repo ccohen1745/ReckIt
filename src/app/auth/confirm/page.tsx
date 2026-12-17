@@ -5,7 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const metadata = { title: `Sign in · ${BRAND.name}` };
 
-const TYPES: EmailOtpType[] = ["email", "magiclink", "signup", "invite"];
+const TYPES: EmailOtpType[] = ["email", "magiclink", "signup", "invite", "recovery"];
 
 /** Landing page for the link in the sign-in email. Opening the page does
  *  nothing; the one-time token is only spent when the person clicks the
@@ -18,7 +18,12 @@ export default async function ConfirmPage({
   const sp = await searchParams;
   const tokenHash = sp.token_hash ?? "";
   const type = (TYPES as string[]).includes(sp.type ?? "") ? (sp.type as EmailOtpType) : "email";
-  const next = sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/";
+  const next =
+    type === "recovery"
+      ? "/account/password"
+      : sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//")
+        ? sp.next
+        : "/";
 
   async function confirm() {
     "use server";
@@ -43,11 +48,11 @@ export default async function ConfirmPage({
               type="submit"
               className="w-full rounded-lg bg-[var(--brand)] px-3 py-2 text-sm font-medium text-white hover:opacity-90"
             >
-              Sign in to {BRAND.name}
+              {type === "recovery" ? "Continue to set a new password" : `Sign in to ${BRAND.name}`}
             </button>
           </form>
         ) : (
-          <p className="mt-4 text-sm text-red-700">This sign-in link is incomplete. Request a new code.</p>
+          <p className="mt-4 text-sm text-red-700">This link is incomplete. Request a new one.</p>
         )}
       </div>
     </div>

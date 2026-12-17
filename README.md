@@ -96,15 +96,16 @@ With no `POSTGRES_URL`, the app uses embedded PGlite under `.data/`, loaded
 from the same migrations. With no Supabase URL, sign-in is off, and
 **Upload GL file** posts the file straight to `/api/ingest-gl`.
 
-### Sign-in email (Supabase → Authentication → Emails)
+### Sign-in (Supabase Auth, email + password)
 
-ReckIt signs people in with a code typed on the login page, or a link that
-only signs in when the button on the page it opens is clicked. That way, mail
-scanners such as Outlook Safe Links can't use up the one-time token by opening
-the link first. Use this body for both the **Magic Link** and **Confirm signup** templates:
-
-```html
-<h2>Sign in to ReckIt</h2>
-<p>Your sign-in code: <strong>{{ .Token }}</strong></p>
-<p>Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">open ReckIt and sign in</a>.</p>
-```
+- There is no public sign-up. An admin adds people in **Settings → Users**. ReckIt
+  creates the account with a temporary password, shows it once, and the person must
+  replace it at first sign-in. **Reset password** works the same way.
+- This needs `SUPABASE_SECRET_KEY` on the ReckIt service (Railway). In Supabase, turn
+  off **Authentication → Sign In / Providers → Allow new users to sign up**.
+- **Forgot password?** on the login page emails a reset link through Supabase's
+  built-in mailer (a few per hour, which is enough for occasional resets). To make the link
+  safe from mail scanners (Outlook Safe Links), set the **Reset Password**
+  template's link to
+  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`.
+- `AUTH_ADMIN_EMAIL` is always an admin, even if it is missing from the list (lockout recovery).

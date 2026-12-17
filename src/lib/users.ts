@@ -6,7 +6,7 @@ import { getDb, schema } from "./db";
 const { appUsers } = schema;
 
 // The sign-in allowlist. Supabase Auth proves identity; an email absent here
-// gets no magic link and is locked out on its next page load if removed.
+// cannot sign in and is locked out on its next page load if removed.
 // AUTH_ADMIN_EMAIL (optional) is always an admin — lockout recovery.
 
 const norm = (e: string) => e.trim().toLowerCase();
