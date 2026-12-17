@@ -103,8 +103,11 @@ export function MonthlyActivity({
 /** Cash per GL by entity — horizontal bars, largest first. */
 export function CashByEntity({
   rows,
+  hrefBase = "/trial-balance?e=",
 }: {
   rows: { code: string; name: string; cash: number }[];
+  /** Link prefix; the row's code is appended. */
+  hrefBase?: string;
 }) {
   const [hi, setHi] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -120,10 +123,10 @@ export function CashByEntity({
         {shown.map((r) => (
           <li key={r.code}>
             <a
-              href={`/trial-balance?e=${encodeURIComponent(r.code)}`}
+              href={`${hrefBase}${encodeURIComponent(r.code)}`}
               onMouseEnter={() => setHi(r.code)}
               onMouseLeave={() => setHi(null)}
-              title={`${r.code} · ${r.name}: ${money(r.cash)} (GL cash, 10xx accounts)`}
+              title={`${r.code} · ${r.name}: ${money(r.cash)}`}
               className={`grid grid-cols-[minmax(0,11rem)_1fr_6.5rem] items-center gap-3 rounded-md px-1.5 py-1 text-[12px] ${hi === r.code ? "bg-[var(--navy-soft)]" : ""}`}
             >
               <span className="truncate">

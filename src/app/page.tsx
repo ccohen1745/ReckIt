@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { sessionEmail } from "@/auth";
 import { BRAND } from "@/lib/brand";
+import { resolveEntity } from "@/lib/entity-service";
 import { getOverview } from "@/lib/overview";
 import { Page, PageBody } from "./ui/shell";
 import { CashByEntity, MonthlyActivity } from "./overview/charts";
@@ -83,11 +84,28 @@ function Panel({
   );
 }
 
-export default async function Overview() {
+export default async function Overview({
+  searchParams,
+}: {
+  searchParams: Promise<{ e?: string; p?: string; all?: string }>;
+}) {
+  const sp = await searchParams;
+  const { entity, entities } = await resolveEntity(sp.e);
+  const all = sp.all === "1" || !entity;
   const [o, email] = await Promise.all([
-    getOverview(),
+    getOverview(all ? null : entity),
     sessionEmail().catch(() => null),
   ]);
+  const entName = entities.find((x) => x.code === entity)?.name ?? "";
+  const keep = new URLSearchParams();
+  if (sp.e) keep.set("e", sp.e);
+  if (sp.p) keep.set("p", sp.p);
+  const withQs = (path: string, extra?: Record<string, string>) => {
+    const q = new URLSearchParams(keep);
+    for (const [k, v] of Object.entries(extra ?? {})) q.set(k, v);
+    const str = q.toString();
+    return str ? `${path}?${str}` : path;
+  };
   const fresh = ago(o.gl.loadedAt);
   const hour = Number(
     new Date().toLocaleString("en-US", {
@@ -126,6 +144,29 @@ export default async function Overview() {
             {greet}
             {first && `, ${first}`}
           </h1>
+          <div className="mt-3 inline-flex rounded-lg bg-white/10 p-0.5 text-xs">
+            <Link
+              href={withQs("/")}
+              aria-current={!all ? "page" : undefined}
+              className={`rounded-md px-3 py-1.5 ${!all ? "bg-white text-[var(--navy-deep)] font-semibold" : "text-white/80 hover:text-white"}`}
+            >
+              {entity ? (
+                <>
+                  <span className="font-mono">{entity}</span>
+                  {entName && ` · ${entName}`}
+                </>
+              ) : (
+                "Entity"
+              )}
+            </Link>
+            <Link
+              href={withQs("/", { all: "1" })}
+              aria-current={all ? "page" : undefined}
+              className={`rounded-md px-3 py-1.5 ${all ? "bg-white text-[var(--navy-deep)] font-semibold" : "text-white/80 hover:text-white"}`}
+            >
+              All entities
+            </Link>
+          </div>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
@@ -142,7 +183,8 @@ export default async function Overview() {
               {fresh.text}
             </span>
             <span className="rounded-full bg-white/10 px-2.5 py-1">
-              {o.gl.entries.toLocaleString()} entries · {o.gl.entities} entities
+              {o.gl.entries.toLocaleString()} entries
+              {all ? ` · ${o.gl.entities} entities` : ""}
             </span>
           </div>
         </div>
@@ -153,7 +195,11 @@ export default async function Overview() {
           <Tile
             label="Cash per GL"
             value={money(o.cashGl)}
-            note={`${o.cashByEntity.length} entities with cash (10xx accounts)`}
+            note={
+              all
+                ? `${o.cashByEntity.length} entities with cash (10xx accounts)`
+                : `${o.cashAccounts.length} cash accounts (10xx)`
+            }
           />
           <Tile
             label="Cash in banks"
@@ -179,14 +225,14 @@ export default async function Overview() {
             label="Draft bookings"
             value={o.drafts.toLocaleString()}
             note="waiting for approval and export"
-            href="/entries"
+            href={withQs("/entries")}
           />
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr]">
           <Panel
             title="GL activity"
-            right="entries posted per month, all entities"
+            right={`entries posted per month · ${all ? "all entities" : entity}`}
           >
             <MonthlyActivity months={o.months} />
           </Panel>
@@ -224,14 +270,20 @@ export default async function Overview() {
               {o.missingOpening.length > 0 && (
                 <li className="border-t border-[var(--line-row)] pt-2.5">
                   <div className="flex items-center justify-between gap-3">
-                    <span>Entities without opening balances in the export</span>
+                    <span>
+                      {all
+                        ? "Entities without opening balances in the export"
+                        : "No opening balances for this entity in the export"}
+                    </span>
                     <span className="shrink-0 rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-xs text-[var(--warn)]">
-                      {o.missingOpening.length}
+                      {all ? o.missingOpening.length : "check TB"}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    Their trial balances miss dormant balance-sheet accounts
-                    until MRI rolls the year.{" "}
+                    {all
+                      ? "Their trial balances miss"
+                      : "Its trial balance misses"}{" "}
+                    dormant balance-sheet accounts until MRI rolls the year.{" "}
                     {o.missingOpening.slice(0, 6).map((m, i) => (
                       <span key={m.code}>
                         {i > 0 && ", "}
@@ -252,12 +304,28 @@ export default async function Overview() {
           </Panel>
         </div>
 
-        <Panel
-          title="Cash by entity"
-          right="GL balance of 10xx cash accounts · click to open the trial balance"
-        >
-          <CashByEntity rows={o.cashByEntity} />
-        </Panel>
+        {all ? (
+          <Panel
+            title="Cash by entity"
+            right="GL balance of 10xx cash accounts · click to open the trial balance"
+          >
+            <CashByEntity rows={o.cashByEntity} />
+          </Panel>
+        ) : (
+          <Panel
+            title="Cash accounts"
+            right="GL balance · click for the account's entries"
+          >
+            <CashByEntity
+              rows={o.cashAccounts.map((a) => ({
+                code: a.account,
+                name: a.name,
+                cash: a.cash,
+              }))}
+              hrefBase={`/trial-balance?e=${encodeURIComponent(entity)}${sp.p ? `&p=${sp.p}` : ""}&acct=`}
+            />
+          </Panel>
+        )}
       </PageBody>
     </Page>
   );
