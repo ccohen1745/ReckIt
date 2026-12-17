@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
 
-function bearerIs(req: NextRequest, secret: string | undefined): boolean {
+export function bearerIs(req: NextRequest, secret: string | undefined): boolean {
   if (!secret) return false;
   const got = Buffer.from(req.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${secret}`);

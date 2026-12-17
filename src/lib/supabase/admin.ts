@@ -62,3 +62,15 @@ export async function deleteAccount(email: string): Promise<void> {
   const { error } = await admin().deleteUser(hit.id);
   if (error) throw new Error(`Supabase: ${error.message}`);
 }
+
+/** First-run setup for AUTH_ADMIN_EMAIL: create the account (or set a
+ *  password on one that has never signed in) and return a temporary
+ *  password. Refuses once the account has been used, so this can't be used
+ *  to take over a live admin account. */
+export async function bootstrapAdmin(): Promise<{ email: string; password: string }> {
+  const email = process.env.AUTH_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!email) throw new Error("AUTH_ADMIN_EMAIL is not set");
+  const existing = await findAccount(email);
+  if (existing?.last_sign_in_at) throw new Error("The admin account is already in use; reset it from Settings instead.");
+  return { email, password: await setTempPassword(email) };
+}
