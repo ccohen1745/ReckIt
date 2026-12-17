@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ingestOrUser } from "@/lib/cron-auth";
 import { fetchGlFile } from "@/lib/fetch-gl";
+import { errorChain } from "@/lib/db";
 import { ingestGl } from "@/lib/service";
 import { takeGlUpload } from "@/lib/supabase/storage";
 import { safePid } from "@/lib/ui";
@@ -76,9 +77,9 @@ export async function POST(req: NextRequest) {
     const r = await ingestGl(pid, buf, { name, modified });
     return NextResponse.json({ ok: true, period: pid, ms: Date.now() - t0, ...r });
   } catch (e) {
-    console.error("ingest-gl failed:", e instanceof Error ? e.stack : e);
+    console.error("ingest-gl failed:", errorChain(e), e instanceof Error ? e.stack : "");
     return NextResponse.json(
-      { ok: false, period: pid, error: e instanceof Error ? e.message : String(e) },
+      { ok: false, period: pid, error: errorChain(e) },
       { status: 500 },
     );
   }

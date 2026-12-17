@@ -16,18 +16,20 @@ if (!url) {
 const sql = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
 const dir = path.join(process.cwd(), "db", "migrations");
 try {
-  await sql`CREATE TABLE IF NOT EXISTS _migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`;
-  const done = new Set((await sql`SELECT name FROM _migrations`).map((r) => r.name));
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-  for (const f of files) {
-    if (done.has(f)) continue;
-    const text = fs.readFileSync(path.join(dir, f), "utf8");
-    await sql.begin(async (tx) => {
-      await tx.unsafe(text);
+  // Same lock and bookkeeping as src/lib/db/migrate.ts (the app also
+  // migrates on start), so the two never apply a file twice.
+  await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(816042)`;
+    await tx`CREATE TABLE IF NOT EXISTS _migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`;
+    const done = new Set((await tx`SELECT name FROM _migrations`).map((r) => r.name));
+    for (const f of files) {
+      if (done.has(f)) continue;
+      await tx.unsafe(fs.readFileSync(path.join(dir, f), "utf8"));
       await tx`INSERT INTO _migrations (name) VALUES (${f})`;
-    });
-    console.log(`migrate: applied ${f}`);
-  }
+      console.log(`migrate: applied ${f}`);
+    }
+  });
   console.log(`migrate: up to date (${files.length} files)`);
 } catch (e) {
   console.error("migrate failed:", e);

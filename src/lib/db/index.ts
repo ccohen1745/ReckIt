@@ -62,12 +62,13 @@ export function wrapWithReadRetry<T extends { unsafe: (...a: never[]) => unknown
 async function createDb(): Promise<Db> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
+    await (await import("./migrate")).migrate(url);
     const { default: postgres } = await import("postgres");
     // prepare:false keeps it working behind a transaction pooler too.
     // max>1 so one slow query can't wedge the instance; hard timeouts so a
     // pathological query fails fast instead of hanging. The schema lives in
-    // db/migrations and is applied by `npm run migrate` before each deploy,
-    // never at request time.
+    // db/migrations and is applied once per process (./migrate) before the
+    // first query, and by `npm run migrate`.
     return drizzlePostgres(
       wrapWithReadRetry(
         postgres(url, {
@@ -83,7 +84,7 @@ async function createDb(): Promise<Db> {
     );
   }
   // Local dev with no database URL: embedded PGlite under .data/, bootstrapped
-  // from the same migration files Supabase runs.
+  // from the same migration files.
   const { PGlite } = await import("@electric-sql/pglite");
   const fs = await import("fs");
   const path = await import("path");
