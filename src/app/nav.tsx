@@ -28,6 +28,10 @@ type NavLink = { href: string; label: string; icon: string; badge?: "jes" };
 
 const GROUPS: { title: string; links: NavLink[] }[] = [
   {
+    title: "Home",
+    links: [{ href: "/", label: "Overview", icon: "board" }],
+  },
+  {
     title: "Cash",
     links: [
       { href: "/cash", label: "Cash & Banks", icon: "bank" },
