@@ -57,6 +57,15 @@ pre-deploy `npm run migrate`, which applies `db/migrations/*.sql` once each.
 On the service set `DATABASE_URL=${{Postgres.DATABASE_URL}}` (private
 network), plus the variables in `.env.example`. Generate a public domain.
 
+### 1b. Public address on Vercel (optional)
+People use **https://reckit.vercel.app**: a Vercel project (`reckit`, team
+ccohen1745's projects) whose only file is a `vercel.json` rewrite of every path
+to the Railway app. Set `APP_BASE_URL` on Railway to that address: redirects
+are built from it, and its host is allowed for Server Actions (Vercel forwards
+the Railway host, so without it every form action would be refused). The
+morning GL task posts straight to the Railway address, which avoids Vercel's
+~4.5 MB body cap; browser uploads through Vercel need `SUPABASE_SECRET_KEY`.
+
 ### 2. Supabase (sign-in only)
 Supabase holds no app data: only Auth. Set `NEXT_PUBLIC_SUPABASE_URL` and
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. In Auth > URL Configuration, set
